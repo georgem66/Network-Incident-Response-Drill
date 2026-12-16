@@ -14,8 +14,7 @@ import {
   Select,
   MenuItem,
   Paper,
-  IconButton,
-  Tooltip,
+  Alert,
 } from '@mui/material';
 import {
   PlayArrow,
@@ -32,6 +31,7 @@ const Scenarios = () => {
   const [scenarios, setScenarios] = useState([]);
   const [filteredScenarios, setFilteredScenarios] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [filters, setFilters] = useState({
     search: '',
     severity: '',
@@ -42,10 +42,12 @@ const Scenarios = () => {
     const fetchScenarios = async () => {
       try {
         const response = await scenarioService.getAll();
-        setScenarios(response.data.scenarios);
-        setFilteredScenarios(response.data.scenarios);
-      } catch (error) {
-        console.error('Failed to fetch scenarios:', error);
+        const loaded = response.data.data.scenarios || [];
+        setScenarios(loaded);
+        setFilteredScenarios(loaded);
+      } catch (err) {
+        console.error('Failed to fetch scenarios:', err);
+        setError(err.response?.data?.message || 'Failed to load scenarios. Make sure MongoDB is running and seeded.');
       } finally {
         setLoading(false);
       }
@@ -132,7 +134,11 @@ const Scenarios = () => {
   }
   return (
     <Box>
-      {}
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
       <Paper sx={{ p: 3, mb: 3 }}>
         <Typography variant="h4" gutterBottom sx={{ fontWeight: 600 }}>
           Training Scenarios

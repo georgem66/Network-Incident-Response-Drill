@@ -11,28 +11,28 @@ db.scenarios.insertMany([
     description: 'A malicious actor is attempting to exploit SQL injection vulnerabilities in the company web application to access sensitive customer data.',
     severity: 'high',
     category: 'web_application_attack',
-    learning_objectives: [
+    learningObjectives: [
       'Identify SQL injection attack patterns in web application logs',
       'Analyze database query logs for malicious activities',
       'Implement proper input validation and parameterized queries',
       'Coordinate incident response across web and database teams'
     ],
-    attack_vector: {
+    attackVector: {
       type: 'SQL Injection',
       target: 'Web Application Database',
       method: 'POST parameter manipulation',
-      initial_access: '2024-01-15T10:30:00Z'
+      initialAccess: '2024-01-15T10:30:00Z'
     },
-    indicators_of_compromise: {
-      ip_addresses: ['192.168.1.100', '10.0.0.15'],
-      suspicious_queries: [
+    indicatorsOfCompromise: {
+      ipAddresses: ['192.168.1.100', '10.0.0.15'],
+      suspiciousQueries: [
         "'; DROP TABLE users; --",
         "' UNION SELECT * FROM admin_users --",
         "' OR '1'='1"
       ],
-      file_hashes: [],
+      fileHashes: [],
       domains: ['malicious-site.com'],
-      user_agents: ['Mozilla/5.0 (compatible; SQLMap/1.0)']
+      userAgents: ['Mozilla/5.0 (compatible; SQLMap/1.0)']
     },
     timeline: [
       {
@@ -51,11 +51,11 @@ db.scenarios.insertMany([
         source: 'Database Logs'
       }
     ],
-    network_topology: {
+    networkTopology: {
       segments: ['dmz', 'database_tier'],
-      affected_hosts: ['web-server-01', 'db-server-01']
+      affectedHosts: ['web-server-01', 'db-server-01']
     },
-    response_steps: {
+    responseSteps: {
       identification: {
         tasks: [
           'Review web application logs for suspicious patterns',
@@ -108,7 +108,7 @@ db.scenarios.insertMany([
           'Implement additional monitoring for SQL injection attempts'
         ]
       },
-      lessons_learned: {
+      lessonsLearned: {
         tasks: [
           'Document attack methodology and impact',
           'Review security development practices',
@@ -122,16 +122,16 @@ db.scenarios.insertMany([
         ]
       }
     },
-    scoring_criteria: {
-      speed_bonus: 25,
-      accuracy_weight: 40,
-      completeness_weight: 35,
-      penalty_per_hint: 2
+    scoringCriteria: {
+      speedBonus: 25,
+      accuracyWeight: 40,
+      completenessWeight: 35,
+      penaltyPerHint: 2
     },
-    estimated_completion_time: 45, // minutes
-    difficulty_level: 'intermediate',
-    created_at: new Date(),
-    updated_at: new Date()
+    estimatedCompletionTime: 45, // minutes
+    difficultyLevel: 'intermediate',
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     _id: 'phishing_campaign',
@@ -139,27 +139,27 @@ db.scenarios.insertMany([
     description: 'Employees are receiving targeted phishing emails with malicious attachments designed to install ransomware on corporate workstations.',
     severity: 'medium',
     category: 'social_engineering',
-    learning_objectives: [
+    learningObjectives: [
       'Identify phishing email characteristics and indicators',
       'Analyze email headers and attachment properties',
       'Coordinate response across IT and HR departments',
       'Implement user awareness and training programs'
     ],
-    attack_vector: {
+    attackVector: {
       type: 'Spear Phishing',
       target: 'Corporate Workstations',
       method: 'Malicious email attachments',
-      initial_access: '2024-01-20T09:15:00Z'
+      initialAccess: '2024-01-20T09:15:00Z'
     },
-    indicators_of_compromise: {
-      ip_addresses: ['203.0.113.45', '198.51.100.67'],
-      suspicious_queries: [],
-      file_hashes: [
+    indicatorsOfCompromise: {
+      ipAddresses: ['203.0.113.45', '198.51.100.67'],
+      suspiciousQueries: [],
+      fileHashes: [
         'a1b2c3d4e5f6789012345678901234567890abcd',
         'f1e2d3c4b5a6987654321098765432109876fedc'
       ],
       domains: ['secure-corporate-update.net', 'hr-benefits-2024.org'],
-      user_agents: []
+      userAgents: []
     },
     timeline: [
       {
@@ -178,11 +178,11 @@ db.scenarios.insertMany([
         source: 'Endpoint Detection and Response'
       }
     ],
-    network_topology: {
+    networkTopology: {
       segments: ['corporate_lan'],
-      affected_hosts: ['workstation-05', 'workstation-12', 'workstation-23']
+      affectedHosts: ['workstation-05', 'workstation-12', 'workstation-23']
     },
-    response_steps: {
+    responseSteps: {
       identification: {
         tasks: [
           'Analyze phishing email headers and content',
@@ -235,7 +235,7 @@ db.scenarios.insertMany([
           'Schedule immediate security awareness training'
         ]
       },
-      lessons_learned: {
+      lessonsLearned: {
         tasks: [
           'Document phishing campaign tactics',
           'Review email security effectiveness',
@@ -249,16 +249,16 @@ db.scenarios.insertMany([
         ]
       }
     },
-    scoring_criteria: {
-      speed_bonus: 20,
-      accuracy_weight: 35,
-      completeness_weight: 40,
-      penalty_per_hint: 1.5
+    scoringCriteria: {
+      speedBonus: 20,
+      accuracyWeight: 35,
+      completenessWeight: 40,
+      penaltyPerHint: 1.5
     },
-    estimated_completion_time: 35, // minutes
-    difficulty_level: 'beginner',
-    created_at: new Date(),
-    updated_at: new Date()
+    estimatedCompletionTime: 35, // minutes
+    difficultyLevel: 'beginner',
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     _id: 'brute_force_ssh',
@@ -266,24 +266,24 @@ db.scenarios.insertMany([
     description: 'Multiple automated login attempts are being made against SSH services on critical servers, potentially compromising administrative access.',
     severity: 'low',
     category: 'brute_force',
-    learning_objectives: [
+    learningObjectives: [
       'Identify brute force attack patterns in authentication logs',
       'Implement account lockout and rate limiting policies',
       'Configure intrusion detection for authentication events',
       'Establish secure remote access procedures'
     ],
-    attack_vector: {
+    attackVector: {
       type: 'Brute Force',
       target: 'SSH Services',
       method: 'Automated credential guessing',
-      initial_access: '2024-01-25T14:20:00Z'
+      initialAccess: '2024-01-25T14:20:00Z'
     },
-    indicators_of_compromise: {
-      ip_addresses: ['185.220.100.241', '185.220.101.32', '185.220.102.15'],
-      suspicious_queries: [],
-      file_hashes: [],
+    indicatorsOfCompromise: {
+      ipAddresses: ['185.220.100.241', '185.220.101.32', '185.220.102.15'],
+      suspiciousQueries: [],
+      fileHashes: [],
       domains: [],
-      user_agents: []
+      userAgents: []
     },
     timeline: [
       {
@@ -302,11 +302,11 @@ db.scenarios.insertMany([
         source: 'Fail2ban'
       }
     ],
-    network_topology: {
+    networkTopology: {
       segments: ['dmz', 'management'],
-      affected_hosts: ['ssh-gateway-01', 'admin-server-01', 'backup-server-01']
+      affectedHosts: ['ssh-gateway-01', 'admin-server-01', 'backup-server-01']
     },
-    response_steps: {
+    responseSteps: {
       identification: {
         tasks: [
           'Analyze SSH authentication logs',
@@ -359,7 +359,7 @@ db.scenarios.insertMany([
           'Monitor authentication success rates'
         ]
       },
-      lessons_learned: {
+      lessonsLearned: {
         tasks: [
           'Review SSH security best practices',
           'Update system hardening procedures',
@@ -373,21 +373,21 @@ db.scenarios.insertMany([
         ]
       }
     },
-    scoring_criteria: {
-      speed_bonus: 15,
-      accuracy_weight: 30,
-      completeness_weight: 50,
-      penalty_per_hint: 1
+    scoringCriteria: {
+      speedBonus: 15,
+      accuracyWeight: 30,
+      completenessWeight: 50,
+      penaltyPerHint: 1
     },
-    estimated_completion_time: 25, // minutes
-    difficulty_level: 'beginner',
-    created_at: new Date(),
-    updated_at: new Date()
+    estimatedCompletionTime: 25, // minutes
+    difficultyLevel: 'beginner',
+    createdAt: new Date(),
+    updatedAt: new Date()
   }
 ]);
 db.scenarios.createIndex({ "severity": 1 });
 db.scenarios.createIndex({ "category": 1 });
-db.scenarios.createIndex({ "difficulty_level": 1 });
+db.scenarios.createIndex({ "difficultyLevel": 1 });
 db.incidents.createIndex({ "scenario_id": 1 });
 db.incidents.createIndex({ "user_id": 1 });
 db.incidents.createIndex({ "timestamp": -1 });

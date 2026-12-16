@@ -7,44 +7,96 @@ const { createRequire } = require('node:module');
 
 // Execute real server wiring, Express routers and authentication middleware.
 // Only infrastructure/startup side effects are replaced; no database or listener.
-test('server mounts the exported auth function before protected routers', () => {
+function loadServer({ env, authenticate, connectMongoDB }) {
   const filename = path.resolve(__dirname, '../server.js');
   const realRequire = createRequire(filename);
-  let listeners = 0;
-  let connectionAttempts = 0;
-  const fakeServer = { listen() { listeners++; }, close() {} };
+  const state = { listeners: 0, connectionAttempts: 0, mongoAttempts: 0, exits: [], errors: [] };
+  const fakeServer = {
+    listen() { state.listeners++; },
+    close() {},
+  };
   const overrides = {
     http: { createServer: () => fakeServer },
     'socket.io': () => ({}),
     './sockets/socketHandler': () => {},
     './config/database': {
       authenticate() {
-        connectionAttempts++;
-        // Hold startup at the database boundary, without a timer or socket.
-        return new Promise(() => {});
+        state.connectionAttempts++;
+        return authenticate();
+      },
+      async sync() {},
+      close() {},
+    },
+    './config/mongodb': {
+      mongoose: { connection: {} },
+      connectMongoDB: async () => {
+        state.mongoAttempts++;
+        return connectMongoDB ? connectMongoDB() : undefined;
       },
     },
-    './config/mongodb': { connection: {} },
     dotenv: { config() {} },
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    require: name => Object.hasOwn(overrides, name) ? overrides[name] : realRequire(name),
-    module, exports: module.exports,
-    process: { env: { NODE_ENV: 'production' }, on() {}, exit() { throw new Error('Unexpected process exit'); } },
-    console,
+    require: (name) => (Object.hasOwn(overrides, name) ? overrides[name] : realRequire(name)),
+    module,
+    exports: module.exports,
+    process: {
+      env,
+      on() {},
+      exit(code) {
+        state.exits.push(code);
+      },
+    },
+    console: {
+      log() {},
+      error: (...args) => state.errors.push(args.join(' ')),
+    },
   }, { filename });
+  return { app: module.exports, state };
+}
 
-  const app = module.exports;
+test('server mounts the exported auth function before protected routers', async () => {
+  const { app, state } = loadServer({
+    env: { NODE_ENV: 'production', JWT_SECRET: 'test-secret' },
+    authenticate: () => new Promise(() => {}),
+  });
   assert.equal(typeof app, 'function');
-  const { authMiddleware } = realRequire('./middleware/auth');
+  const { authMiddleware } = createRequire(path.resolve(__dirname, '../server.js'))('./middleware/auth');
   const layers = app._router.stack;
-  const protectedLayers = layers.filter(layer => layer.handle === authMiddleware);
+  const protectedLayers = layers.filter((layer) => layer.handle === authMiddleware);
   assert.equal(protectedLayers.length, 5);
   for (const layer of protectedLayers) {
     const next = layers[layers.indexOf(layer) + 1];
     assert.equal(next.name, 'router');
   }
-  assert.equal(connectionAttempts, 1);
-  assert.equal(listeners, 0);
+  assert.equal(state.connectionAttempts, 1);
+  assert.equal(state.mongoAttempts, 0);
+  assert.equal(state.listeners, 0);
+});
+
+test('server connects MongoDB before listening once PostgreSQL is ready', async () => {
+  const { state } = loadServer({
+    env: { NODE_ENV: 'production', JWT_SECRET: 'test-secret' },
+    authenticate: async () => {},
+    connectMongoDB: () => new Promise(() => {}),
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.connectionAttempts, 1);
+  assert.equal(state.mongoAttempts, 1);
+  assert.equal(state.listeners, 0);
+  assert.deepEqual(state.exits, []);
+});
+
+test('server refuses to listen when JWT_SECRET is missing', async () => {
+  const { state } = loadServer({
+    env: { NODE_ENV: 'production' },
+    authenticate: async () => {},
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.mongoAttempts, 1);
+  assert.equal(state.listeners, 0);
+  assert.deepEqual(state.exits, [1]);
+  assert.match(state.errors.join('\n'), /JWT_SECRET/);
 });

@@ -2,9 +2,18 @@ const express = require('express');
 const ScenarioAttempt = require('../models/ScenarioAttempt');
 const Scenario = require('../models/Scenario');
 const router = express.Router();
+
+const RESPONSE_STEPS = ['identification', 'containment', 'eradication', 'recovery', 'lessons_learned'];
+
 router.post('/', async (req, res, next) => {
   try {
     const { scenarioId } = req.body;
+    if (!scenarioId) {
+      return res.status(400).json({
+        success: false,
+        message: 'scenarioId is required'
+      });
+    }
     const scenario = await Scenario.findById(scenarioId);
     if (!scenario) {
       return res.status(404).json({
@@ -40,9 +49,16 @@ router.post('/', async (req, res, next) => {
     next(error);
   }
 });
+
 router.get('/', async (req, res, next) => {
   try {
     const { status } = req.query;
+    if (status && !['active', 'completed', 'paused'].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid status filter'
+      });
+    }
     const where = { userId: req.user.id };
     if (status) {
       where.status = status;
@@ -62,6 +78,7 @@ router.get('/', async (req, res, next) => {
     next(error);
   }
 });
+
 router.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -89,15 +106,24 @@ router.get('/:id', async (req, res, next) => {
     next(error);
   }
 });
+
+// Completes the step the attempt is currently on and advances to the next one.
+// Completing 'lessons_learned' closes the attempt and records elapsed time.
 router.put('/:id/step', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { step, score = 0, actions = [] } = req.body;
-    const validSteps = ['identification', 'containment', 'eradication', 'recovery', 'lessons_learned'];
-    if (!validSteps.includes(step)) {
+    const { step, score = 0 } = req.body;
+    if (!RESPONSE_STEPS.includes(step)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step'
+      });
+    }
+    const stepScore = Number(score);
+    if (!Number.isFinite(stepScore) || stepScore < 0 || stepScore > 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'score must be a number between 0 and 100'
       });
     }
     const attempt = await ScenarioAttempt.findOne({
@@ -112,25 +138,41 @@ router.put('/:id/step', async (req, res, next) => {
         message: 'Incident attempt not found'
       });
     }
+    if (attempt.status === 'completed') {
+      return res.status(400).json({
+        success: false,
+        message: 'Incident attempt already completed'
+      });
+    }
+    if (attempt.currentStep !== step) {
+      return res.status(409).json({
+        success: false,
+        message: `Step out of order. Current step is '${attempt.currentStep}'`
+      });
+    }
+
+    const nextStep = RESPONSE_STEPS[RESPONSE_STEPS.indexOf(step) + 1];
     const updateData = {
-      currentStep: step,
-      score: attempt.score + score
+      score: Math.round(attempt.score + stepScore)
     };
-    if (step === 'lessons_learned') {
+    if (nextStep) {
+      updateData.currentStep = nextStep;
+    } else {
       updateData.status = 'completed';
       updateData.endTime = new Date();
-      updateData.timeTaken = Math.floor((new Date() - attempt.startTime) / 1000);
+      updateData.timeTaken = Math.max(0, Math.floor((Date.now() - new Date(attempt.startTime).getTime()) / 1000));
     }
     await attempt.update(updateData);
     res.json({
       success: true,
-      message: 'Step updated successfully',
+      message: nextStep ? 'Step completed successfully' : 'Incident response completed',
       data: { attempt }
     });
   } catch (error) {
     next(error);
   }
 });
+
 router.post('/:id/hint', async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -146,6 +188,12 @@ router.post('/:id/hint', async (req, res, next) => {
         message: 'Incident attempt not found'
       });
     }
+    if (attempt.status === 'completed') {
+      return res.status(400).json({
+        success: false,
+        message: 'Incident attempt already completed'
+      });
+    }
     const scenario = await Scenario.findById(attempt.scenarioId);
     const penalty = scenario?.scoringCriteria?.penaltyPerHint || 2;
     await attempt.update({
@@ -155,7 +203,7 @@ router.post('/:id/hint', async (req, res, next) => {
     res.json({
       success: true,
       message: 'Hint used successfully',
-      data: { 
+      data: {
         attempt,
         penalty
       }
@@ -164,4 +212,5 @@ router.post('/:id/hint', async (req, res, next) => {
     next(error);
   }
 });
+
 module.exports = router;

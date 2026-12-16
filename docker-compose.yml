@@ -1,22 +1,25 @@
-version: '3.8'
-
 services:
-  # PostgreSQL for user data
+  # PostgreSQL — users and scenario attempts (Sequelize)
   postgres:
-    image: postgres:15
+    image: postgres:15-alpine
     environment:
       POSTGRES_DB: incident_response
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d incident_response"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     networks:
       - app-network
 
-  # MongoDB for incident metadata
+  # MongoDB — training scenarios (Mongoose)
   mongodb:
     image: mongo:6
     environment:
@@ -25,59 +28,72 @@ services:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
-      - ./backend/database/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js
+      - ./backend/database/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     networks:
       - app-network
 
-  # Redis for session management
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    networks:
-      - app-network
-
-  # Backend API
+  # Express API (serves /api and /health on port 3001)
   backend:
     build: ./backend
     ports:
       - "3001:3001"
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3001
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: incident_response
       DB_USER: postgres
-      DB_PASS: password
+      DB_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
       MONGO_URI: mongodb://mongodb:27017/incidents
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: your-secret-key-change-in-production
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
     depends_on:
-      - postgres
-      - mongodb
-      - redis
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     networks:
       - app-network
 
-  # Frontend
+  # React production build served by nginx on port 3000
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:3001}
     ports:
-      - "3000:3000"
-    environment:
-      REACT_APP_API_URL: http://localhost:3001
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     networks:
       - app-network
-    depends_on:
-      - backend
 
-  # Network simulation container
+  # Optional lab fixtures — NOT wired to the API; sample tool data comes from
+  # backend/routes/tools.js. Linux-only (network_mode: host for Suricata).
   network-sim:
     build: ./docker/network-sim
     privileged: true
@@ -88,14 +104,13 @@ services:
       - "8080:80"
       - "8443:443"
       - "2222:22"
-    networks:
-      - simulation-network
-      - app-network
     volumes:
       - ./docker/network-sim/logs:/var/log/simulation
       - ./docker/network-sim/pcaps:/var/lib/pcaps
+    networks:
+      - simulation-network
+      - app-network
 
-  # Suricata IDS
   suricata:
     build: ./docker/suricata
     network_mode: host

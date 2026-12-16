@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Grid,
@@ -23,16 +23,17 @@ import {
   EmojiEvents,
   Warning,
   CheckCircle,
-  Error,
-  Info,
+  Error as ErrorIcon,
   PlayArrow,
   TrendingUp,
   Timeline,
+  Refresh,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
-import { scenarioService, incidentService, scoresService } from '../../services/api';
+import { scenarioService, incidentService, scoresService, toolsService } from '../../services/api';
+
 const Dashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -41,47 +42,37 @@ const Dashboard = () => {
   const [userStats, setUserStats] = useState({});
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const [scenariosRes, attemptsRes, statsRes] = await Promise.all([
-          scenarioService.getAll(),
-          incidentService.getAll({ status: 'active' }),
-          scoresService.getUserScores(),
-        ]);
-        setScenarios(scenariosRes.data.scenarios.slice(0, 3));
-        setRecentAttempts(attemptsRes.data.attempts.slice(0, 5));
-        setUserStats(statsRes.data.stats);
-        setAlerts([
-          {
-            id: 1,
-            type: 'warning',
-            title: 'New Security Alert',
-            message: 'Suspicious activity detected on network segment DMZ',
-            timestamp: new Date(),
-            severity: 'medium',
-          },
-          {
-            id: 2,
-            type: 'info',
-            title: 'Training Reminder',
-            message: 'Complete your SQL injection scenario for certification',
-            timestamp: new Date(Date.now() - 30 * 60 * 1000),
-            severity: 'low',
-          },
-        ]);
-      } catch (error) {
-        console.error('Failed to fetch dashboard data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDashboardData();
+  const [error, setError] = useState(null);
+
+  const fetchDashboardData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [scenariosRes, attemptsRes, statsRes, alertsRes] = await Promise.all([
+        scenarioService.getAll(),
+        incidentService.getAll({ status: 'active' }),
+        scoresService.getUserScores(),
+        toolsService.getSuricataAlerts(),
+      ]);
+      setScenarios((scenariosRes.data.data.scenarios || []).slice(0, 3));
+      setRecentAttempts((attemptsRes.data.data.attempts || []).slice(0, 5));
+      setUserStats(statsRes.data.data.stats || {});
+      setAlerts((alertsRes.data.data.alerts || []).slice(0, 4));
+    } catch (err) {
+      console.error('Failed to fetch dashboard data:', err);
+      setError(err.response?.data?.message || 'Failed to load dashboard data. Is the backend running?');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
   const getSeverityColor = (severity) => {
     switch (severity) {
       case 'critical':
-        return 'error';
       case 'high':
         return 'error';
       case 'medium':
@@ -92,6 +83,7 @@ const Dashboard = () => {
         return 'default';
     }
   };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'completed':
@@ -104,7 +96,20 @@ const Dashboard = () => {
         return 'default';
     }
   };
-  if (loading) {
+
+  const alertIcon = (severity) => {
+    switch (severity) {
+      case 'high':
+      case 'critical':
+        return <ErrorIcon color="error" />;
+      case 'medium':
+        return <Warning color="warning" />;
+      default:
+        return <CheckCircle color="info" />;
+    }
+  };
+
+  if (loading && !error) {
     return (
       <Box>
         <LinearProgress />
@@ -114,19 +119,33 @@ const Dashboard = () => {
       </Box>
     );
   }
+
   return (
     <Box>
-      {}
       <Paper sx={{ p: 3, mb: 3, background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)' }}>
         <Typography variant="h4" sx={{ color: 'white', fontWeight: 600, mb: 1 }}>
-          Welcome back, {user?.firstName || user?.username}! 👋
+          Welcome back, {user?.firstName || user?.username}!
         </Typography>
         <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.8)' }}>
           Ready to enhance your incident response skills? Choose a scenario below to get started.
         </Typography>
       </Paper>
+
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          action={
+            <Button color="inherit" size="small" startIcon={<Refresh />} onClick={fetchDashboardData}>
+              Retry
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      )}
+
       <Grid container spacing={3}>
-        {}
         <Grid item xs={12} sm={6} md={3}>
           <Card>
             <CardContent>
@@ -199,7 +218,7 @@ const Dashboard = () => {
             </CardContent>
           </Card>
         </Grid>
-        {}
+
         <Grid item xs={12} md={8}>
           <Card>
             <CardContent>
@@ -207,49 +226,55 @@ const Dashboard = () => {
                 <Security sx={{ mr: 1 }} />
                 Available Scenarios
               </Typography>
-              <Box sx={{ mb: 2 }}>
-                {scenarios.map((scenario) => (
-                  <Card key={scenario._id} variant="outlined" sx={{ mb: 2 }}>
-                    <CardContent>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                        <Box sx={{ flex: 1 }}>
-                          <Typography variant="h6" gutterBottom>
-                            {scenario.title}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                            {scenario.description}
-                          </Typography>
-                          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                            <Chip 
-                              label={scenario.severity} 
-                              color={getSeverityColor(scenario.severity)}
-                              size="small"
-                            />
-                            <Chip 
-                              label={scenario.difficultyLevel} 
-                              variant="outlined"
-                              size="small"
-                            />
-                            <Chip 
-                              label={`${scenario.estimatedCompletionTime}min`} 
-                              variant="outlined"
-                              size="small"
-                            />
+              {scenarios.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  No scenarios are loaded. Make sure MongoDB is running and seeded with mongo-init.js.
+                </Typography>
+              ) : (
+                <Box sx={{ mb: 2 }}>
+                  {scenarios.map((scenario) => (
+                    <Card key={scenario._id} variant="outlined" sx={{ mb: 2 }}>
+                      <CardContent>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                          <Box sx={{ flex: 1 }}>
+                            <Typography variant="h6" gutterBottom>
+                              {scenario.title}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                              {scenario.description}
+                            </Typography>
+                            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                              <Chip
+                                label={scenario.severity}
+                                color={getSeverityColor(scenario.severity)}
+                                size="small"
+                              />
+                              <Chip
+                                label={scenario.difficultyLevel}
+                                variant="outlined"
+                                size="small"
+                              />
+                              <Chip
+                                label={`${scenario.estimatedCompletionTime}min`}
+                                variant="outlined"
+                                size="small"
+                              />
+                            </Box>
                           </Box>
+                          <Button
+                            variant="contained"
+                            startIcon={<PlayArrow />}
+                            onClick={() => navigate(`/scenarios/${scenario._id}`)}
+                            sx={{ ml: 2 }}
+                          >
+                            Start
+                          </Button>
                         </Box>
-                        <Button
-                          variant="contained"
-                          startIcon={<PlayArrow />}
-                          onClick={() => navigate(`/scenarios/${scenario._id}`)}
-                          sx={{ ml: 2 }}
-                        >
-                          Start
-                        </Button>
-                      </Box>
-                    </CardContent>
-                  </Card>
-                ))}
-              </Box>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </Box>
+              )}
               <Button
                 variant="outlined"
                 fullWidth
@@ -260,61 +285,67 @@ const Dashboard = () => {
             </CardContent>
           </Card>
         </Grid>
-        {}
+
         <Grid item xs={12} md={4}>
           <Card>
             <CardContent>
               <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
                 <Warning sx={{ mr: 1 }} />
-                Live Security Alerts
+                Recent Suricata Alerts
               </Typography>
-              <List>
-                {alerts.map((alert, index) => (
-                  <React.Fragment key={alert.id}>
-                    <ListItem sx={{ px: 0 }}>
-                      <ListItemIcon>
-                        {alert.type === 'warning' && <Warning color="warning" />}
-                        {alert.type === 'error' && <Error color="error" />}
-                        {alert.type === 'info' && <Info color="info" />}
-                        {alert.type === 'success' && <CheckCircle color="success" />}
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={alert.title}
-                        secondary={
-                          <>
-                            <Typography variant="body2" component="span">
-                              {alert.message}
+              {alerts.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No IDS alerts returned by the backend.
+                </Typography>
+              ) : (
+                <List>
+                  {alerts.map((alert, index) => (
+                    <React.Fragment key={alert.id}>
+                      <ListItem sx={{ px: 0 }} alignItems="flex-start">
+                        <ListItemIcon>{alertIcon(alert.severity)}</ListItemIcon>
+                        <ListItemText
+                          primary={
+                            <Typography variant="subtitle2" component="span">
+                              {alert.signature}
                             </Typography>
-                            <br />
-                            <Typography variant="caption" color="text.secondary">
-                              {formatDistanceToNow(alert.timestamp, { addSuffix: true })}
-                            </Typography>
-                          </>
-                        }
-                      />
-                    </ListItem>
-                    {index < alerts.length - 1 && <Divider />}
-                  </React.Fragment>
-                ))}
-              </List>
+                          }
+                          secondary={
+                            <>
+                              <Typography variant="body2" component="span" color="text.secondary">
+                                {alert.message}
+                              </Typography>
+                              <br />
+                              <Typography variant="caption" color="text.secondary">
+                                {alert.source_ip} → {alert.dest_ip} ·{' '}
+                                {formatDistanceToNow(new Date(alert.timestamp), { addSuffix: true })}
+                              </Typography>
+                            </>
+                          }
+                        />
+                      </ListItem>
+                      {index < alerts.length - 1 && <Divider />}
+                    </React.Fragment>
+                  ))}
+                </List>
+              )}
             </CardContent>
           </Card>
-          {}
+
           <Card sx={{ mt: 2 }}>
             <CardContent>
               <Typography variant="h6" gutterBottom>
-                Recent Activity
+                Active Attempts
               </Typography>
               <List>
                 {recentAttempts.map((attempt, index) => (
                   <React.Fragment key={attempt.id}>
                     <ListItem sx={{ px: 0 }}>
                       <ListItemText
-                        primary={`Scenario: ${attempt.scenarioId.replace(/_/g, ' ')}`}
+                        primary={`Scenario: ${(attempt.scenarioId || '').replace(/_/g, ' ')}`}
                         secondary={
                           <>
-                            <Chip 
-                              label={attempt.status} 
+                            <Chip
+                              label={attempt.status}
                               color={getStatusColor(attempt.status)}
                               size="small"
                               sx={{ mr: 1 }}
@@ -328,10 +359,10 @@ const Dashboard = () => {
                   </React.Fragment>
                 ))}
                 {recentAttempts.length === 0 && (
-                  <ListItem>
+                  <ListItem sx={{ px: 0 }}>
                     <ListItemText
-                      primary="No recent activity"
-                      secondary="Start your first scenario to see activity here"
+                      primary="No active attempts"
+                      secondary="Start a scenario to see your in-progress drills here"
                     />
                   </ListItem>
                 )}
@@ -343,4 +374,5 @@ const Dashboard = () => {
     </Box>
   );
 };
+
 export default Dashboard;

@@ -1,296 +1,271 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Typography, Paper, Box, Grid, Card, CardContent, 
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Avatar, Chip, LinearProgress, Tabs, Tab
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  FormControl,
+  Grid,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
 } from '@mui/material';
 import {
-  EmojiEvents, TrendingUp, Speed, CheckCircle,
-  WorkspacePremium, LocalFireDepartment, Timer
+  CheckCircle,
+  EmojiEvents,
+  Refresh,
+  Speed,
+  Timer,
+  TrendingUp,
 } from '@mui/icons-material';
-import toast from 'react-hot-toast';
+import { formatDistanceToNow } from 'date-fns';
+import { scenarioService, scoresService } from '../../services/api';
+
+const formatTime = (totalSeconds) => {
+  const safe = Math.max(0, Number(totalSeconds) || 0);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+};
+
+const getRankIcon = (rank) => {
+  if (rank === 1) return <EmojiEvents sx={{ color: 'gold' }} />;
+  if (rank === 2) return <EmojiEvents sx={{ color: 'silver' }} />;
+  if (rank === 3) return <EmojiEvents sx={{ color: '#CD7F32' }} />;
+  return rank;
+};
+
 const Leaderboard = () => {
-  const [tabValue, setTabValue] = useState(0);
-  const [leaderboardData, setLeaderboardData] = useState([]);
-  const [achievements, setAchievements] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
   const [userStats, setUserStats] = useState(null);
-  useEffect(() => {
-    loadLeaderboardData();
-  }, [tabValue]);
-  const loadLeaderboardData = async () => {
+  const [scenarioTitles, setScenarioTitles] = useState({});
+  const [scenarioFilter, setScenarioFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLeaderboardData([
-        {
-          id: 1,
-          username: 'SecurityPro',
-          rank: 1,
-          totalScore: 2850,
-          scenariosCompleted: 15,
-          accuracy: 94,
-          level: 'Advanced'
-        }
+      const params = { limit: 20 };
+      if (scenarioFilter !== 'all') params.scenario = scenarioFilter;
+      const [leaderboardRes, scoresRes, scenariosRes] = await Promise.all([
+        scoresService.getLeaderboard(params),
+        scoresService.getUserScores(),
+        scenarioService.getAll(),
       ]);
-      setAchievements([
-        {
-          id: 1,
-          name: 'First Steps',
-          description: 'Complete your first scenario',
-          icon: '🎯',
-          earned: true,
-          points: 50
-        }
-      ]);
-      setUserStats({
-        currentRank: 15,
-        totalScore: 1850,
-        level: 'Intermediate',
-        nextLevelPoints: 2000,
-        scenariosCompleted: 8,
-        avgAccuracy: 82
-      });
-    } catch (error) {
-      console.error('Error loading leaderboard:', error);
-      toast.error('Failed to load leaderboard data');
+      setLeaderboard(leaderboardRes.data.data.leaderboard || []);
+      setUserStats(scoresRes.data.data.stats || null);
+      const scenarios = scenariosRes.data.data.scenarios || [];
+      setScenarioTitles(
+        scenarios.reduce((acc, scenario) => {
+          acc[scenario._id] = scenario.title;
+          return acc;
+        }, {})
+      );
+    } catch (err) {
+      console.error('Error loading leaderboard:', err);
+      setError(err.response?.data?.message || 'Failed to load leaderboard data');
+    } finally {
+      setLoading(false);
     }
-  };
-  const getRankIcon = (rank) => {
-    if (rank === 1) return <EmojiEvents sx={{ color: 'gold' }} />;
-    if (rank === 2) return <EmojiEvents sx={{ color: 'silver' }} />;
-    if (rank === 3) return <EmojiEvents sx={{ color: '#CD7F32' }} />;
-    return rank;
-  };
-  const getLevelColor = (level) => {
-    switch (level) {
-      case 'Beginner': return 'info';
-      case 'Intermediate': return 'warning';
-      case 'Advanced': return 'success';
-      case 'Expert': return 'error';
-      default: return 'default';
-    }
-  };
-  const TabPanel = ({ children, value, index }) => (
-    <div hidden={value !== index}>
-      {value === index && <Box>{children}</Box>}
-    </div>
-  );
+  }, [scenarioFilter]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
   return (
     <Box>
       <Paper sx={{ p: 3, mb: 3 }}>
         <Typography variant="h4" gutterBottom>
           <EmojiEvents sx={{ mr: 1, verticalAlign: 'middle' }} />
-          Leaderboard & Achievements
+          Leaderboard
         </Typography>
         <Typography variant="body1" color="text.secondary">
-          Track your progress, compete with peers, and unlock achievements
+          Top completed drills across all users, ranked by score (fastest completion breaks ties).
         </Typography>
       </Paper>
+
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          action={
+            <Button color="inherit" size="small" startIcon={<Refresh />} onClick={loadData}>
+              Retry
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      )}
+
       <Grid container spacing={3}>
         <Grid item xs={12}>
           <Card>
             <CardContent>
-              <Grid container spacing={3}>
-                <Grid item xs={12} md={3}>
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Avatar sx={{ width: 80, height: 80, mx: 'auto', mb: 2, bgcolor: 'primary.main' }}>
-                      <Typography variant="h4">U</Typography>
-                    </Avatar>
-                    <Typography variant="h6">Your Rank</Typography>
-                    <Typography variant="h4" color="primary">
-                      #{userStats?.currentRank}
+              <Typography variant="h6" gutterBottom>
+                Your Progress
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={6} md={3}>
+                  <Box sx={{ textAlign: 'center', p: 1 }}>
+                    <TrendingUp color="primary" sx={{ fontSize: 30, mb: 1 }} />
+                    <Typography variant="h6">{userStats?.totalScore ?? 0}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Total Score
                     </Typography>
-                    <Chip 
-                      label={userStats?.level} 
-                      color={getLevelColor(userStats?.level)}
-                      sx={{ mt: 1 }}
-                    />
                   </Box>
                 </Grid>
-                <Grid item xs={12} md={9}>
-                  <Grid container spacing={2}>
-                    <Grid item xs={12} sm={6} md={3}>
-                      <Box sx={{ textAlign: 'center', p: 1 }}>
-                        <TrendingUp color="primary" sx={{ fontSize: 30, mb: 1 }} />
-                        <Typography variant="h6">{userStats?.totalScore}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Total Score
-                        </Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                      <Box sx={{ textAlign: 'center', p: 1 }}>
-                        <CheckCircle color="success" sx={{ fontSize: 30, mb: 1 }} />
-                        <Typography variant="h6">{userStats?.scenariosCompleted}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Scenarios Completed
-                        </Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                      <Box sx={{ textAlign: 'center', p: 1 }}>
-                        <Speed color="info" sx={{ fontSize: 30, mb: 1 }} />
-                        <Typography variant="h6">{userStats?.avgAccuracy}%</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Avg Accuracy
-                        </Typography>
-                      </Box>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                      <Box sx={{ textAlign: 'center', p: 1 }}>
-                        <LocalFireDepartment color="warning" sx={{ fontSize: 30, mb: 1 }} />
-                        <Typography variant="h6">3</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          Current Streak
-                        </Typography>
-                      </Box>
-                    </Grid>
-                  </Grid>
-                  <Box sx={{ mt: 2 }}>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
-                      Progress to Next Level
-                    </Typography>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={userStats ? (userStats.totalScore / userStats.nextLevelPoints) * 100 : 0}
-                      sx={{ height: 8, borderRadius: 4 }}
-                    />
+                <Grid item xs={6} md={3}>
+                  <Box sx={{ textAlign: 'center', p: 1 }}>
+                    <CheckCircle color="success" sx={{ fontSize: 30, mb: 1 }} />
+                    <Typography variant="h6">{userStats?.scenariosCompleted ?? 0}</Typography>
                     <Typography variant="caption" color="text.secondary">
-                      {userStats?.totalScore} / {userStats?.nextLevelPoints} points
+                      Scenarios Completed
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={6} md={3}>
+                  <Box sx={{ textAlign: 'center', p: 1 }}>
+                    <Speed color="info" sx={{ fontSize: 30, mb: 1 }} />
+                    <Typography variant="h6">{userStats?.averageScore ?? 0}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Avg Score
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={6} md={3}>
+                  <Box sx={{ textAlign: 'center', p: 1 }}>
+                    <Timer color="warning" sx={{ fontSize: 30, mb: 1 }} />
+                    <Typography variant="h6">{formatTime(userStats?.totalTime)}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Total Time
                     </Typography>
                   </Box>
                 </Grid>
               </Grid>
+              {userStats?.bestScore !== undefined && (
+                <Box sx={{ mt: 1 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Best score: {userStats.bestScore} · Completed attempts: {userStats.totalAttempts ?? 0}
+                  </Typography>
+                </Box>
+              )}
             </CardContent>
           </Card>
         </Grid>
+
         <Grid item xs={12}>
           <Card>
-            <Tabs value={tabValue} onChange={(e, v) => setTabValue(v)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-              <Tab icon={<EmojiEvents />} label="Overall Rankings" />
-              <Tab icon={<Timer />} label="This Week" />
-              <Tab icon={<WorkspacePremium />} label="Achievements" />
-            </Tabs>
-            <TabPanel value={tabValue} index={0}>
-              <Box sx={{ p: 3 }}>
-                <Typography variant="h6" gutterBottom>
-                  Top Performers
-                </Typography>
+            <CardContent>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
+                <Typography variant="h6">Top Performers</Typography>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <FormControl size="small" sx={{ minWidth: 200 }}>
+                    <InputLabel id="leaderboard-scenario-label">Scenario</InputLabel>
+                    <Select
+                      labelId="leaderboard-scenario-label"
+                      value={scenarioFilter}
+                      label="Scenario"
+                      onChange={(event) => setScenarioFilter(event.target.value)}
+                    >
+                      <MenuItem value="all">All scenarios</MenuItem>
+                      {Object.entries(scenarioTitles).map(([id, title]) => (
+                        <MenuItem key={id} value={id}>{title}</MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <Button variant="outlined" startIcon={<Refresh />} onClick={loadData} disabled={loading}>
+                    Refresh
+                  </Button>
+                </Box>
+              </Box>
+
+              {loading ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 3 }}>
+                  <CircularProgress size={20} />
+                  <Typography variant="body2" color="text.secondary">Loading leaderboard...</Typography>
+                </Box>
+              ) : (
                 <TableContainer>
-                  <Table>
+                  <Table size="small">
                     <TableHead>
                       <TableRow>
                         <TableCell>Rank</TableCell>
                         <TableCell>User</TableCell>
-                        <TableCell>Level</TableCell>
-                        <TableCell>Score</TableCell>
-                        <TableCell>Scenarios</TableCell>
-                        <TableCell>Accuracy</TableCell>
+                        <TableCell>Scenario</TableCell>
+                        <TableCell align="right">Score</TableCell>
+                        <TableCell align="right">Time</TableCell>
+                        <TableCell align="right">Hints</TableCell>
+                        <TableCell>Completed</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {leaderboardData.map((user) => (
-                        <TableRow key={user.id}>
+                      {leaderboard.map((entry) => (
+                        <TableRow key={`${entry.rank}-${entry.user?.username || 'unknown'}-${entry.scenarioId}-${entry.completedAt || ''}`}>
                           <TableCell>
-                            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                              {getRankIcon(user.rank)}
-                              <Typography variant="h6" sx={{ ml: 1 }}>
-                                {user.rank}
-                              </Typography>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              {getRankIcon(entry.rank)}
+                              <Typography variant="body2">{entry.rank}</Typography>
                             </Box>
                           </TableCell>
                           <TableCell>
-                            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                              <Avatar sx={{ mr: 2, bgcolor: 'primary.main' }}>
-                                {user.username[0]}
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Avatar sx={{ width: 28, height: 28, bgcolor: 'primary.main', fontSize: 14 }}>
+                                {(entry.user?.username || '?')[0].toUpperCase()}
                               </Avatar>
-                              <Typography variant="subtitle2">
-                                {user.username}
-                              </Typography>
-                            </Box>
-                          </TableCell>
-                          <TableCell>
-                            <Chip 
-                              label={user.level} 
-                              color={getLevelColor(user.level)}
-                              size="small"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Typography variant="h6" color="primary">
-                              {user.totalScore.toLocaleString()}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>{user.scenariosCompleted}</TableCell>
-                          <TableCell>
-                            <Box sx={{ display: 'flex', alignItems: 'center' }}>
                               <Typography variant="body2">
-                                {user.accuracy}%
+                                {entry.user?.firstName
+                                  ? `${entry.user.firstName} ${entry.user.lastName || ''}`.trim()
+                                  : entry.user?.username || 'Unknown user'}
                               </Typography>
-                              <LinearProgress
-                                variant="determinate"
-                                value={user.accuracy}
-                                sx={{ ml: 1, width: 50, height: 4 }}
-                              />
                             </Box>
+                          </TableCell>
+                          <TableCell>{scenarioTitles[entry.scenarioId] || entry.scenarioId}</TableCell>
+                          <TableCell align="right">{entry.score}</TableCell>
+                          <TableCell align="right">{formatTime(entry.timeTaken)}</TableCell>
+                          <TableCell align="right">{entry.hintsUsed}</TableCell>
+                          <TableCell>
+                            {entry.completedAt ? (
+                              <Typography variant="body2" color="text.secondary">
+                                {formatDistanceToNow(new Date(entry.completedAt), { addSuffix: true })}
+                              </Typography>
+                            ) : '—'}
                           </TableCell>
                         </TableRow>
                       ))}
+                      {leaderboard.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={7}>
+                            <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+                              No completed drills yet. Complete a scenario to appear on the leaderboard.
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
                 </TableContainer>
-              </Box>
-            </TabPanel>
-            <TabPanel value={tabValue} index={1}>
-              <Box sx={{ p: 3 }}>
-                <Typography variant="h6" gutterBottom>
-                  Weekly Champions
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Top performers this week
-                </Typography>
-              </Box>
-            </TabPanel>
-            <TabPanel value={tabValue} index={2}>
-              <Box sx={{ p: 3 }}>
-                <Typography variant="h6" gutterBottom>
-                  Your Achievements
-                </Typography>
-                <Grid container spacing={2}>
-                  {achievements.map((achievement) => (
-                    <Grid item xs={12} sm={6} md={4} key={achievement.id}>
-                      <Card 
-                        variant="outlined"
-                        sx={{ 
-                          opacity: achievement.earned ? 1 : 0.6,
-                          textAlign: 'center'
-                        }}
-                      >
-                        <CardContent>
-                          <Typography variant="h3" sx={{ mb: 1 }}>
-                            {achievement.icon}
-                          </Typography>
-                          <Typography variant="h6" gutterBottom>
-                            {achievement.name}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {achievement.description}
-                          </Typography>
-                          <Chip 
-                            label={`${achievement.points} pts`}
-                            variant="outlined"
-                            size="small"
-                            sx={{ mt: 1 }}
-                          />
-                        </CardContent>
-                      </Card>
-                    </Grid>
-                  ))}
-                </Grid>
-              </Box>
-            </TabPanel>
+              )}
+            </CardContent>
           </Card>
         </Grid>
       </Grid>
     </Box>
   );
 };
+
 export default Leaderboard;

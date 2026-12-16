@@ -11,11 +11,9 @@ RUN apk add --no-cache \
 # Create simulation directories
 RUN mkdir -p /var/log/simulation /var/lib/pcaps /usr/share/nginx/html/simulation
 
-# Copy simulation web content
+# Copy simulation web content and scripts (logs/ and pcaps/ are mounted volumes)
 COPY html/ /usr/share/nginx/html/
 COPY scripts/ /usr/local/bin/
-COPY logs/ /var/log/simulation/
-COPY pcaps/ /var/lib/pcaps/
 
 # Make scripts executable
 RUN chmod +x /usr/local/bin/*.sh

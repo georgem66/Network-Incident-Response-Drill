@@ -2,23 +2,19 @@ FROM node:18-alpine
 
 WORKDIR /app
 
-# Copy package files
+# bcrypt may need to compile from source on musl if no prebuilt binary matches.
+RUN apk add --no-cache --virtual .build-deps python3 make g++ \
+    && addgroup -g 1001 -S nodejs \
+    && adduser -S backend -u 1001
+
 COPY package*.json ./
+RUN npm ci --omit=dev \
+    && apk del .build-deps
 
-# Install dependencies
-RUN npm install --omit=dev
+COPY --chown=backend:nodejs . .
 
-# Copy application code
-COPY . .
-
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs
-RUN adduser -S backend -u 1001
-
-# Change ownership
-RUN chown -R backend:nodejs /app
 USER backend
 
 EXPOSE 3001
 
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

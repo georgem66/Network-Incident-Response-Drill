@@ -1,28 +1,22 @@
-FROM node:18-alpine
+FROM node:18-alpine AS build
 
 WORKDIR /app
 
-# Copy package files
+# CRA inlines REACT_APP_* variables at build time.
+ARG REACT_APP_API_URL=http://localhost:3001
+ENV REACT_APP_API_URL=$REACT_APP_API_URL
+
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install --omit=dev
-
-# Copy application code
 COPY . .
-
-# Build the application
 RUN npm run build
 
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs
-RUN adduser -S frontend -u 1001
+FROM nginx:alpine
 
-# Change ownership
-RUN chown -R frontend:nodejs /app
-USER frontend
+COPY --from=build /app/build /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 3000
+EXPOSE 80
 
-# Serve the built application
-CMD ["npx", "serve", "-s", "build", "-l", "3000"]
+CMD ["nginx", "-g", "daemon off;"]

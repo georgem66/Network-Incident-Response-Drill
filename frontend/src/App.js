@@ -26,7 +26,7 @@ function App() {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/scenarios" element={<Scenarios />} />
-            <Route path="/scenarios/:id" element={<ScenarioDetail />} />
+            <Route path="/scenarios/:scenarioId" element={<ScenarioDetail />} />
             <Route path="/incident/:attemptId" element={<IncidentResponse />} />
             <Route path="/tools" element={<Tools />} />
             <Route path="/leaderboard" element={<Leaderboard />} />

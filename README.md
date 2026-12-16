@@ -1,141 +1,180 @@
 # Network Incident Response Drill Platform
 
-## Purpose
+A full-stack training app for practising network incident response. Students work through seeded scenarios (SQL injection, spear phishing, brute force) one response step at a time, use hints at a score penalty, inspect sample IDS/packet/log data, and track their results on a leaderboard.
 
-The Network Incident Response Drill Platform is a comprehensive training system designed to prepare cybersecurity professionals and IT teams for real-world network security incidents. This platform provides hands-on experience with simulated network attacks, security tool analysis, and incident response procedures in a controlled environment.
+- **Frontend:** React 18 (Create React App 5), Material UI 5, React Router 6, axios, react-hook-form, date-fns
+- **Backend:** Node.js, Express 4, JWT auth (`jsonwebtoken` + `bcrypt`), Sequelize 6 on PostgreSQL (users, attempts), Mongoose 7 on MongoDB (scenarios), Joi validation, helmet, express-rate-limit, socket.io server
 
-The software serves educational institutions, corporate training departments, and cybersecurity teams who need to develop and test their incident response capabilities. Users can practice identifying network threats, analyzing security events, and implementing proper response protocols without risking production systems.
+## What works
 
-## What This Software Does
+- Register / login / session restore (`/api/auth/*`) with JWT bearer tokens.
+- Scenario catalogue with severity, difficulty and category filters; scenario detail with learning objectives, attack vector, IOCs and response steps.
+- Start or resume an incident attempt, complete the five steps in order (`identification` → `containment` → `eradication` → `recovery` → `lessons_learned`), reveal hints (score penalty), and finish with a recorded score and elapsed time.
+- Tools page backed by sample Suricata alerts, Wireshark packet captures and syslog entries, with filters, JSON export and 15s auto-refresh on syslog.
+- Leaderboard of completed attempts with scenario filter; profile page showing account details and completed drills with an overall stats card.
+- Backend tests (`node --test`) and a GitHub Actions CI workflow (backend tests + frontend production build).
 
-This training platform creates realistic network security scenarios where users must:
+## Repository layout
 
-- Analyze network traffic patterns and identify suspicious activities
-- Use integrated security tools to investigate potential threats
-- Follow established incident response procedures
-- Document findings and response actions
-- Compete with other users through scoring and leaderboards
+```
+backend/                 Express API
+  config/                Sequelize (PostgreSQL) and Mongoose (MongoDB) connections
+  database/init.sql      PostgreSQL schema + demo users (admin / instructor)
+  database/mongo-init.js MongoDB scenario seed (matches models/Scenario.js)
+  middleware/            JWT auth, role guard, error handler
+  models/                User, Scenario, ScenarioAttempt
+  routes/                auth, users, scenarios, incidents, tools, scores
+  sockets/socketHandler.js  Socket.io server handler (no frontend client uses it yet)
+  test/                  Node test runner suites (wiring + seed contract)
+frontend/                React SPA (CRA)
+docker-compose.yml       Postgres, MongoDB, backend, nginx-served frontend, optional lab fixtures
+docker/                  Optional network-sim / Suricata lab containers (not wired to the API)
+```
 
-The system includes a web-based interface for managing training scenarios, a backend API for processing user actions, and Docker containers that simulate network environments with actual network traffic and security monitoring tools.
+## Quick start with Docker Compose
 
-## System Requirements
+Requires Docker Engine 20+ and Compose v2.
 
-### Hardware Requirements
-- Minimum 4GB RAM (8GB recommended for optimal performance)
-- At least 20GB available disk space
-- Multi-core processor (2+ cores recommended)
-- Stable internet connection for accessing external resources
+```bash
+cp .env.example .env
+# edit .env: set POSTGRES_PASSWORD and JWT_SECRET (e.g. openssl rand -hex 32)
+docker compose up --build
+```
 
-### Software Requirements
-- Docker Engine version 20.0 or higher
-- Docker Compose version 2.0 or higher
-- Node.js version 16.0 or higher
-- PostgreSQL database server (version 12 or higher)
-- MongoDB database server (version 4.4 or higher)
+- Web app: http://localhost:3000 (nginx serves the production build with SPA fallback; `REACT_APP_API_URL` is baked in at build time via the `frontend` build arg).
+- API: http://localhost:3001 — health check at `/health`, Swagger UI at `/api-docs` when `NODE_ENV` is not `production`.
+- Postgres runs `backend/database/init.sql` on first boot and MongoDB runs `backend/database/mongo-init.js` on first boot. Compose waits for both healthchecks before starting the backend.
+- The `network-sim` and `suricata` services are optional Linux-only lab fixtures (Suricata uses `network_mode: host`). They are not integrated with the API. To start only the web stack:
 
-### Supported Operating Systems
-- Windows 10/11 with Docker Desktop
-- macOS with Docker Desktop
-- Linux distributions with Docker support (Ubuntu, CentOS, Debian)
+```bash
+docker compose up --build postgres mongodb backend frontend
+```
 
-### Browser Requirements
-- Modern web browser with JavaScript enabled
-- Chrome, Firefox, Safari, or Edge (latest versions)
-- Minimum 1366x768 screen resolution
+### Demo accounts
 
-## Installation and Setup
+`backend/database/init.sql` seeds two accounts, both with password `admin123`:
 
-### Quick Start with Docker
+| Username     | Role       |
+|--------------|------------|
+| `admin`      | `admin`    |
+| `instructor` | `instructor` |
 
-1. Clone or download the project files to your local machine
-2. Open a terminal and navigate to the project directory
-3. Start the entire system using Docker Compose:
+The login page displays these demo credentials. Change or remove the seeded accounts and the credential hint before exposing the app anywhere.
+
+## Manual setup (without Docker)
+
+Prerequisites: Node.js 18+ (CI uses Node 20), PostgreSQL 12+, MongoDB 4.4+.
+
+1. **PostgreSQL:**
+
+   ```bash
+   createdb incident_response
+   psql -d incident_response -f backend/database/init.sql
    ```
-   docker-compose up -d
+
+2. **MongoDB:**
+
+   ```bash
+   mongosh backend/database/mongo-init.js
    ```
-4. Wait for all services to initialize (this may take several minutes on first run)
-5. Access the web interface at http://localhost:3000
 
-### Manual Installation
+3. **Backend:**
 
-If you prefer to run components separately:
-
-1. Set up the databases (PostgreSQL and MongoDB)
-2. Install Node.js dependencies for the backend:
-   ```
+   ```bash
    cd backend
-   npm install
+   cp .env.example .env   # set DB_* / MONGO_URI, and a real JWT_SECRET (required)
+   npm ci
+   npm start              # http://localhost:3001
    ```
-3. Install Node.js dependencies for the frontend:
-   ```
+
+   On startup the server authenticates to PostgreSQL, calls `sequelize.sync()` (creates tables only if missing — it does not alter existing tables), connects to MongoDB, and refuses to start if `JWT_SECRET` is unset.
+
+4. **Frontend:**
+
+   ```bash
    cd frontend
-   npm install
-   ```
-4. Configure environment variables in the backend/.env file
-5. Start the backend server:
-   ```
-   cd backend
-   npm start
-   ```
-6. Start the frontend application:
-   ```
-   cd frontend
-   npm start
+   cp .env.example .env   # REACT_APP_API_URL=http://localhost:3001
+   npm ci
+   npm start              # http://localhost:3000
    ```
 
-## Using the Platform
+## Environment variables
 
-### For Students and Trainees
+### Backend (`backend/.env.example`)
 
-1. Register for an account through the web interface
-2. Log in and browse available training scenarios
-3. Select a scenario that matches your skill level
-4. Follow the on-screen instructions to begin the drill
-5. Use the provided tools to analyze network data and identify threats
-6. Submit your findings and response actions
-7. Review your score and compare with other participants
+| Variable | Default | Notes |
+|---|---|---|
+| `NODE_ENV` | `development` | `production` disables Swagger UI |
+| `PORT` | `3001` | API port |
+| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | PostgreSQL |
+| `DB_NAME` | `incident_response` | PostgreSQL database |
+| `DB_USER` / `DB_PASS` | `postgres` / `postgres` | PostgreSQL credentials |
+| `MONGO_URI` | `mongodb://localhost:27017/incidents` | MongoDB connection string |
+| `JWT_SECRET` | — | **Required**; server exits if unset |
+| `JWT_EXPIRES_IN` | `24h` | Token lifetime |
+| `CORS_ORIGIN` | `http://localhost:3000` | Comma-separated allowlist of browser origins |
+| `RATE_LIMIT_WINDOW_MS` | `900000` | Rate-limit window (15 min) |
+| `RATE_LIMIT_MAX_REQUESTS` | `100` | Max requests per IP per window |
 
-### For Instructors and Administrators
+### Frontend (`frontend/.env.example`)
 
-1. Access the administrative dashboard after logging in
-2. Create new training scenarios or modify existing ones
-3. Monitor student progress and performance
-4. Review completed drills and provide feedback
-5. Generate reports on user performance and system usage
-6. Configure system settings and user permissions
+| Variable | Default | Notes |
+|---|---|---|
+| `REACT_APP_API_URL` | `http://localhost:3001` | Backend origin (no `/api` suffix); inlined at build time |
 
-## Configuration
+### Docker Compose (root `.env.example`)
 
-The platform uses environment variables for configuration. Key settings include:
+`POSTGRES_PASSWORD` and `JWT_SECRET` are required. `CORS_ORIGIN`, `REACT_APP_API_URL`, `JWT_EXPIRES_IN` and `NODE_ENV` are optional overrides.
 
-- Database connection strings for PostgreSQL and MongoDB
-- JWT secret keys for user authentication
-- API endpoint URLs for frontend-backend communication
-- Docker network configurations for simulated environments
-- Log levels and file locations
+## API
 
-Configuration files are located in the backend/config directory and should be reviewed before deployment in production environments.
+All endpoints return `{ success, message?, data? }`. Except for `/health`, `/api/auth/register` and `/api/auth/login`, `/api/*` requires `Authorization: Bearer <token>`.
 
-## Support and Troubleshooting
+| Method & path | Auth | Description |
+|---|---|---|
+| `GET /health` | public | Liveness, uptime, environment |
+| `POST /api/auth/register` | public | Create a `student` account, returns `{ user, token }` |
+| `POST /api/auth/login` | public | Returns `{ user, token }` |
+| `GET /api/auth/me` | bearer | Current user from token |
+| `GET /api/users/profile` | bearer | Same user record |
+| `GET /api/users` | `admin` / `instructor` | List users |
+| `GET /api/scenarios?severity=&difficulty=&category=` | bearer | List scenarios from MongoDB |
+| `GET /api/scenarios/:id` | bearer | Scenario detail |
+| `GET /api/scenarios/:id/hints?step=` | bearer | Hints for one response step |
+| `POST /api/incidents` | bearer | Start or resume (`status: active`) an attempt for `{ scenarioId }` |
+| `GET /api/incidents?status=` | bearer | Current user's attempts |
+| `GET /api/incidents/:id` | bearer | Attempt plus its scenario |
+| `PUT /api/incidents/:id/step` | bearer | Complete the current step `{ step, score }`; completing `lessons_learned` closes the attempt and records `timeTaken` |
+| `POST /api/incidents/:id/hint` | bearer | Increment `hintsUsed`, deduct scenario hint penalty from score, return `{ attempt, penalty }` |
+| `GET /api/tools/suricata` | bearer | Sample IDS alerts |
+| `GET /api/tools/wireshark` | bearer | Sample packet capture records |
+| `GET /api/tools/syslog?level=` | bearer | Sample syslog entries (optional level filter) |
+| `GET /api/scores/leaderboard?scenario=&limit=` | bearer | Completed attempts ranked by score, then fastest time |
+| `GET /api/scores/user` | bearer | Current user's completed attempts and aggregate stats |
 
-### Common Issues
+## Tests and CI
 
-If the web interface is not accessible, verify that all Docker containers are running and that port 3000 is not in use by other applications.
+```bash
+# Backend (Node 18+ built-in test runner, no database needed)
+cd backend && npm test
 
-Database connection errors typically indicate that PostgreSQL or MongoDB services are not properly started or configured.
+# Frontend production build (warnings fail the build when CI=true)
+cd frontend && CI=true npm run build
+```
 
-Performance issues may occur if system resources are insufficient. Monitor CPU and memory usage during training sessions.
+`backend/test/` covers server wiring (auth middleware mounted before the five protected routers, MongoDB connect ordering, startup refusal without `JWT_SECRET`), the MongoDB seed matching the Mongoose schema, and the `ScenarioAttempt` → `User` association used by the leaderboard. `.github/workflows/ci.yml` runs these on Node 20 plus the frontend build.
 
-### Getting Help
+## Notes and limitations
 
-For technical support or questions about using the platform, check the system logs for error messages that can help identify the root cause of issues.
+- Tool data (`/api/tools/*`) and the lab containers under `docker/` are sample/fixture data for training UI; the API does not tail live IDS, packet or syslog feeds.
+- `socket.io` is initialised on the server with connection/room handlers, but no current frontend page connects to it.
+- Step scores are submitted by the client (`0–100` validated server-side per step; the UI sends 20 per step); the backend does not grade answer correctness.
+- `sequelize.sync()` runs without `alter`; schema changes on an existing database need a manual migration. Existing tables created from `init.sql` must match the models.
+- There are no API endpoints for editing a profile/password, authoring scenarios, or admin reporting; the profile page is read-only and scenario data comes from the seed.
+- Rate limiting is in-memory per backend process; tokens are stored in `localStorage`; there is no refresh-token rotation.
+- Seeded demo users use the known password `admin123`; replace them before any shared deployment.
+- Docker images are provided, but container builds and the Compose stack are not exercised by CI; CI covers the backend tests and the frontend production build only.
 
-When reporting problems, include information about your operating system, Docker version, and any error messages displayed in the browser or terminal.
+## License
 
-## Security Considerations
-
-This platform is designed for training purposes and should not be deployed on production networks without proper security review. The simulated network environments may contain intentionally vulnerable components that could pose security risks if exposed to external networks.
-
-Always run the training platform in isolated network segments and ensure that Docker containers cannot access sensitive production systems or data.
-
-Regular updates to the underlying Docker images and Node.js dependencies are recommended to address security vulnerabilities in third-party components.
+MIT — see [LICENSE](LICENSE).

@@ -5,6 +5,7 @@ const router = express.Router();
 router.get('/leaderboard', async (req, res, next) => {
   try {
     const { scenario, limit = 10 } = req.query;
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
     const where = { status: 'completed' };
     if (scenario) {
       where.scenarioId = scenario;
@@ -20,7 +21,7 @@ router.get('/leaderboard', async (req, res, next) => {
         ['score', 'DESC'],
         ['timeTaken', 'ASC']
       ],
-      limit: parseInt(limit)
+      limit: parsedLimit
     });
     const leaderboard = attempts.map((attempt, index) => ({
       rank: index + 1,

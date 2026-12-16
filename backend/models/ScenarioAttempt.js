@@ -60,4 +60,10 @@ const ScenarioAttempt = sequelize.define('ScenarioAttempt', {
   tableName: 'scenario_attempts',
   underscored: true
 });
+
+const User = require('./User');
+// Required by the leaderboard include ({ model: User, as: 'user' }).
+ScenarioAttempt.belongsTo(User, { as: 'user', foreignKey: 'userId' });
+User.hasMany(ScenarioAttempt, { as: 'attempts', foreignKey: 'userId' });
+
 module.exports = ScenarioAttempt;

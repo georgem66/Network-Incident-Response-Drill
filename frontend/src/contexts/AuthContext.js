@@ -49,15 +49,17 @@ const authReducer = (state, action) => {
 export const AuthProvider = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
   useEffect(() => {
+    // Read the persisted token directly so this effect runs only on mount.
+    const storedToken = localStorage.getItem('token');
     const initializeAuth = async () => {
-      if (state.token) {
+      if (storedToken) {
         try {
           const response = await authService.getCurrentUser();
           dispatch({
             type: 'LOGIN_SUCCESS',
             payload: {
-              user: response.data.user,
-              token: state.token,
+              user: response.data.data.user,
+              token: storedToken,
             },
           });
         } catch (error) {
@@ -75,11 +77,13 @@ export const AuthProvider = ({ children }) => {
     dispatch({ type: 'CLEAR_ERROR' });
     try {
       const response = await authService.login(credentials);
+      // Backend envelope: { success, message, data: { user, token } }
+      const payload = response.data.data;
       dispatch({
         type: 'LOGIN_SUCCESS',
-        payload: response.data,
+        payload,
       });
-      return response.data;
+      return payload;
     } catch (error) {
       const errorMessage = error.response?.data?.message || 'Login failed';
       dispatch({
@@ -94,11 +98,12 @@ export const AuthProvider = ({ children }) => {
     dispatch({ type: 'CLEAR_ERROR' });
     try {
       const response = await authService.register(userData);
+      const payload = response.data.data;
       dispatch({
         type: 'LOGIN_SUCCESS',
-        payload: response.data,
+        payload,
       });
-      return response.data;
+      return payload;
     } catch (error) {
       const errorMessage = error.response?.data?.message || 'Registration failed';
       dispatch({

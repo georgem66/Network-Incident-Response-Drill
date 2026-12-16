@@ -1,197 +1,175 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  Typography, Paper, Box, Button, Grid, Card, CardContent, 
-  Stepper, Step, StepLabel, StepContent, TextField, Chip,
-  List, ListItem, ListItemText, ListItemIcon,
-  LinearProgress, Alert, Dialog, DialogTitle, DialogContent, 
-  DialogActions, Tabs, Tab, FormGroup, FormControlLabel, Checkbox
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  Chip,
+  Divider,
+  FormControlLabel,
+  Grid,
+  LinearProgress,
+  List,
+  ListItem,
+  ListItemText,
+  Paper,
+  Step,
+  StepContent,
+  StepLabel,
+  Stepper,
+  Typography,
 } from '@mui/material';
 import {
-  CheckCircle, RadioButtonUnchecked, Security, Timeline, Assignment,
-  PlayArrow, Pause, Stop, HelpOutline, Send
+  ArrowBack,
+  CheckCircle,
+  EmojiEvents,
+  HelpOutline,
+  Lightbulb,
+  RadioButtonUnchecked,
+  Refresh,
+  Timer,
 } from '@mui/icons-material';
-import { apiService } from '../../services/api';
 import toast from 'react-hot-toast';
+import { incidentService } from '../../services/api';
+
+const STEP_ORDER = ['identification', 'containment', 'eradication', 'recovery', 'lessons_learned'];
+const STEP_SCORE = 20;
+
+const STEP_META = {
+  identification: { title: 'Identification', icon: <RadioButtonUnchecked /> },
+  containment: { title: 'Containment', icon: <RadioButtonUnchecked /> },
+  eradication: { title: 'Eradication', icon: <RadioButtonUnchecked /> },
+  recovery: { title: 'Recovery', icon: <RadioButtonUnchecked /> },
+  lessons_learned: { title: 'Lessons Learned', icon: <CheckCircle /> },
+};
+
+const formatTime = (totalSeconds) => {
+  const safe = Math.max(0, Number(totalSeconds) || 0);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+};
+
+const buildSteps = (scenario) => {
+  const steps = scenario?.responseSteps || {};
+  return STEP_ORDER.map((key) => {
+    const value = steps[key === 'lessons_learned' ? 'lessonsLearned' : key] || steps[key] || {};
+    return {
+      key,
+      title: STEP_META[key].title,
+      tasks: value.tasks || [],
+      hints: value.hints || [],
+    };
+  });
+};
+
 const IncidentResponse = () => {
   const { attemptId } = useParams();
   const navigate = useNavigate();
   const [attempt, setAttempt] = useState(null);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [stepAnswers, setStepAnswers] = useState({});
+  const [scenario, setScenario] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tabValue, setTabValue] = useState(0);
-  const [timer, setTimer] = useState(0);
-  const [isRunning, setIsRunning] = useState(true);
-  const [hints, setHints] = useState({});
-  const [showHintDialog, setShowHintDialog] = useState(false);
-  const [currentHint, setCurrentHint] = useState('');
-  useEffect(() => {
-    const fetchAttempt = async () => {
-      try {
-        const response = await apiService.getIncidentAttempt(attemptId);
-        setAttempt(response.data);
-        setCurrentStep(response.data.currentStep || 0);
-        setTimer(response.data.timeElapsed || 0);
-      } catch (error) {
-        console.error('Error fetching attempt:', error);
-        toast.error('Failed to load incident response data');
-      } finally {
-        setLoading(false);
-      }
-    };
-    if (attemptId) {
-      fetchAttempt();
+  const [error, setError] = useState(null);
+  const [taskChecks, setTaskChecks] = useState({});
+  const [revealed, setRevealed] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [usingHint, setUsingHint] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+
+  const loadAttempt = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await incidentService.getById(attemptId);
+      setAttempt(response.data.data.attempt);
+      setScenario(response.data.data.scenario);
+    } catch (err) {
+      console.error('Error fetching attempt:', err);
+      setError(err.response?.data?.message || 'Failed to load incident response data');
+    } finally {
+      setLoading(false);
     }
   }, [attemptId]);
+
   useEffect(() => {
-    let interval;
-    if (isRunning) {
-      interval = setInterval(() => {
-        setTimer(prevTimer => prevTimer + 1);
-      }, 1000);
-    } else {
-      clearInterval(interval);
+    if (attemptId) {
+      loadAttempt();
     }
+  }, [attemptId, loadAttempt]);
+
+  const isCompleted = attempt?.status === 'completed';
+
+  // Tick the elapsed timer while the drill is active.
+  useEffect(() => {
+    if (!attempt || isCompleted) return undefined;
+    const updateElapsed = () => {
+      const startedAt = new Date(attempt.startTime).getTime();
+      setElapsed(Number.isNaN(startedAt) ? 0 : Math.floor((Date.now() - startedAt) / 1000));
+    };
+    updateElapsed();
+    const interval = setInterval(updateElapsed, 1000);
     return () => clearInterval(interval);
-  }, [isRunning]);
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  }, [attempt, isCompleted]);
+
+  const steps = buildSteps(scenario);
+  const currentStepKey = attempt?.currentStep || 'identification';
+  const currentIndex = Math.max(0, STEP_ORDER.indexOf(currentStepKey));
+  const currentStep = steps[currentIndex];
+
+  const handleTaskToggle = (taskKey, checked) => {
+    setTaskChecks((prev) => ({ ...prev, [taskKey]: checked }));
   };
-  const handleStepComplete = async (stepIndex) => {
+
+  const handleCompleteStep = async () => {
+    if (!currentStep || submitting) return;
+    setSubmitting(true);
     try {
-      await apiService.updateIncidentProgress(attemptId, {
-        currentStep: stepIndex + 1,
-        answers: stepAnswers,
-        timeElapsed: timer
+      const response = await incidentService.updateStep(attemptId, {
+        step: currentStep.key,
+        score: STEP_SCORE,
       });
-      setCurrentStep(stepIndex + 1);
-      toast.success('Step completed successfully!');
-    } catch (error) {
-      console.error('Error updating progress:', error);
-      toast.error('Failed to save progress');
+      const updated = response.data.data.attempt;
+      setAttempt(updated);
+      if (updated.status === 'completed') {
+        toast.success(`Incident response completed with ${updated.score} points!`);
+      } else {
+        toast.success(`${currentStep.title} completed (+${STEP_SCORE} points)`);
+      }
+    } catch (err) {
+      console.error('Error updating progress:', err);
+      toast.error(err.response?.data?.message || 'Failed to save progress');
+    } finally {
+      setSubmitting(false);
     }
   };
-  const handleAnswer = (stepIndex, questionId, answer) => {
-    setStepAnswers(prev => ({
-      ...prev,
-      [`${stepIndex}_${questionId}`]: answer
-    }));
-  };
-  const getHint = async (stepIndex) => {
+
+  const handleUseHint = async () => {
+    if (!currentStep || usingHint || isCompleted) return;
+    const stepKey = currentStep.key;
+    const revealedCount = revealed[stepKey] || 0;
+    const hintText = currentStep.hints[revealedCount];
+    if (!hintText) {
+      toast('No more hints available for this step');
+      return;
+    }
+    setUsingHint(true);
     try {
-      const response = await apiService.getHint(attemptId, stepIndex);
-      setCurrentHint(response.data.hint);
-      setShowHintDialog(true);
-      setHints(prev => ({ ...prev, [stepIndex]: true }));
-    } catch (error) {
-      console.error('Error getting hint:', error);
-      toast.error('No hint available for this step');
+      const response = await incidentService.useHint(attemptId);
+      const { attempt: updated, penalty } = response.data.data;
+      setAttempt(updated);
+      setRevealed((prev) => ({ ...prev, [stepKey]: revealedCount + 1 }));
+      toast.success(`Hint revealed (-${penalty} points)`);
+    } catch (err) {
+      console.error('Error getting hint:', err);
+      toast.error(err.response?.data?.message || 'Could not retrieve a hint');
+    } finally {
+      setUsingHint(false);
     }
   };
-  const completeIncident = async () => {
-    try {
-      setIsRunning(false);
-      await apiService.completeIncident(attemptId, {
-        totalTime: timer,
-        finalAnswers: stepAnswers,
-        hintsUsed: Object.keys(hints).length
-      });
-      toast.success('Incident response completed!');
-      navigate('/scenarios');
-    } catch (error) {
-      console.error('Error completing incident:', error);
-      toast.error('Failed to complete incident');
-    }
-  };
-  const mockSteps = [
-    {
-      id: 1,
-      title: 'Initial Detection & Alert Triage',
-      type: 'detection',
-      description: 'Analyze the initial security alert and determine its severity and scope.',
-      questions: [
-        {
-          id: 'alert_type',
-          type: 'multiple_choice',
-          question: 'What type of security alert was triggered?',
-          options: ['SQL Injection', 'Brute Force Attack', 'Phishing Email', 'Malware Detection'],
-          correct: 'SQL Injection'
-        },
-        {
-          id: 'severity_assessment',
-          type: 'text',
-          question: 'Based on the alert details, what is your initial severity assessment and why?'
-        }
-      ],
-      tools: ['SIEM Dashboard', 'Alert Console', 'Network Monitor']
-    },
-    {
-      id: 2,
-      title: 'Evidence Collection & Analysis',
-      type: 'analysis',
-      description: 'Gather and analyze evidence to understand the attack vector and scope.',
-      questions: [
-        {
-          id: 'evidence_sources',
-          type: 'checkbox',
-          question: 'Which evidence sources should be collected? (Select all that apply)',
-          options: ['System logs', 'Network traffic', 'Database logs', 'User activity logs'],
-          correct: ['System logs', 'Network traffic', 'Database logs']
-        },
-        {
-          id: 'attack_vector',
-          type: 'text',
-          question: 'Describe the attack vector used by the attacker based on your analysis.'
-        }
-      ],
-      tools: ['Log Analyzer', 'Wireshark', 'Database Monitor']
-    },
-    {
-      id: 3,
-      title: 'Containment Strategy',
-      type: 'response',
-      description: 'Implement immediate containment measures to prevent further damage.',
-      questions: [
-        {
-          id: 'containment_actions',
-          type: 'checkbox',
-          question: 'What containment actions should be taken immediately?',
-          options: ['Block suspicious IP', 'Disable affected user account', 'Patch vulnerability', 'Monitor traffic'],
-          correct: ['Block suspicious IP', 'Disable affected user account']
-        },
-        {
-          id: 'business_impact',
-          type: 'text',
-          question: 'What is the potential business impact of your containment strategy?'
-        }
-      ],
-      tools: ['Firewall Console', 'User Management', 'Network Isolation']
-    },
-    {
-      id: 4,
-      title: 'Eradication & Recovery',
-      type: 'recovery',
-      description: 'Remove the threat and restore systems to normal operation.',
-      questions: [
-        {
-          id: 'eradication_steps',
-          type: 'text',
-          question: 'What steps will you take to completely remove the threat from the environment?'
-        },
-        {
-          id: 'recovery_validation',
-          type: 'multiple_choice',
-          question: 'How will you validate that systems are clean and operational?',
-          options: ['Run antivirus scan', 'Monitor network traffic', 'Test application functionality', 'All of the above'],
-          correct: 'All of the above'
-        }
-      ],
-      tools: ['System Scanner', 'Application Tester', 'Network Monitor']
-    }
-  ];
+
   if (loading) {
     return (
       <Box>
@@ -202,294 +180,215 @@ const IncidentResponse = () => {
       </Box>
     );
   }
+
+  if (error || !attempt || !scenario) {
+    return (
+      <Box>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" startIcon={<Refresh />} onClick={loadAttempt}>
+              Retry
+            </Button>
+          }
+        >
+          {error || 'Incident attempt not found.'}
+        </Alert>
+        <Button sx={{ mt: 2 }} startIcon={<ArrowBack />} onClick={() => navigate('/scenarios')}>
+          Back to Scenarios
+        </Button>
+      </Box>
+    );
+  }
+
+  const activeStepIndex = isCompleted ? steps.length : currentIndex;
+  const hintsForCurrentStep = currentStep?.hints || [];
+  const revealedForCurrentStep = revealed[currentStep?.key] || 0;
+  const canRevealMore = revealedForCurrentStep < hintsForCurrentStep.length;
+  const totalTasks = currentStep?.tasks.length || 0;
+  const checkedTasks = (currentStep?.tasks || []).filter(
+    (task, index) => taskChecks[`${currentStep.key}:${index}`]
+  ).length;
+
   return (
     <Box>
-      {}
       <Paper sx={{ p: 2, mb: 3 }}>
         <Grid container alignItems="center" spacing={2}>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} md={7}>
             <Typography variant="h5">
-              Incident Response: {attempt?.scenario?.title || 'Active Incident'}
+              Incident Response: {scenario.title}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Follow the incident response methodology to resolve this security incident
+              Work through the incident response steps in order. Completing each step adds {STEP_SCORE} points.
             </Typography>
           </Grid>
-          <Grid item xs={12} md={6}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>
-              <Chip 
-                label={`Time: ${formatTime(timer)}`}
-                color={isRunning ? "success" : "default"}
-                icon={isRunning ? <PlayArrow /> : <Pause />}
+          <Grid item xs={12} md={5}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap' }}>
+              <Chip
+                icon={isCompleted ? <CheckCircle /> : <Timer />}
+                label={`Time: ${formatTime(isCompleted ? attempt.timeTaken : elapsed)}`}
+                color={isCompleted ? 'success' : 'default'}
               />
-              <Button
-                onClick={() => setIsRunning(!isRunning)}
+              <Chip
+                icon={<EmojiEvents />}
+                label={`Score: ${attempt.score}/${attempt.maxScore}`}
+                color="primary"
                 variant="outlined"
-                size="small"
-              >
-                {isRunning ? 'Pause' : 'Resume'}
-              </Button>
-              <Button
-                onClick={completeIncident}
-                variant="contained"
-                color="success"
-                size="small"
-                startIcon={<Stop />}
-              >
-                Complete
-              </Button>
+              />
+              <Chip label={`Hints used: ${attempt.hintsUsed}`} variant="outlined" />
             </Box>
           </Grid>
         </Grid>
       </Paper>
+
+      {isCompleted && (
+        <Alert severity="success" sx={{ mb: 3 }}>
+          This incident response is complete. Final score: {attempt.score}/{attempt.maxScore} in{' '}
+          {formatTime(attempt.timeTaken)} with {attempt.hintsUsed} hint{attempt.hintsUsed === 1 ? '' : 's'} used.
+        </Alert>
+      )}
+
       <Grid container spacing={3}>
-        {}
         <Grid item xs={12} lg={8}>
           <Card>
             <CardContent>
-              <Tabs value={tabValue} onChange={(e, v) => setTabValue(v)} sx={{ mb: 3 }}>
-                <Tab label="Workflow" />
-                <Tab label="Tools" />
-                <Tab label="Evidence" />
-              </Tabs>
-              {tabValue === 0 && (
-                <Box>
-                  <Stepper activeStep={currentStep} orientation="vertical">
-                    {mockSteps.map((step, index) => (
-                      <Step key={step.id}>
-                        <StepLabel 
-                          icon={index < currentStep ? <CheckCircle /> : <RadioButtonUnchecked />}
-                        >
-                          <Typography variant="h6">
-                            {step.title}
-                          </Typography>
-                        </StepLabel>
-                        <StepContent>
-                          <Typography paragraph>
-                            {step.description}
-                          </Typography>
-                          {}
-                          {step.questions.map((question, qIndex) => (
-                            <Box key={question.id} sx={{ mb: 3 }}>
-                              <Typography variant="subtitle1" gutterBottom>
-                                {question.question}
-                              </Typography>
-                              {question.type === 'multiple_choice' && (
-                                <FormGroup>
-                                  {question.options.map((option) => (
-                                    <FormControlLabel
-                                      key={option}
-                                      control={
-                                        <Checkbox
-                                          checked={stepAnswers[`${index}_${question.id}`] === option}
-                                          onChange={(e) => handleAnswer(index, question.id, option)}
-                                        />
-                                      }
-                                      label={option}
+              <Typography variant="h6" gutterBottom>
+                Response Workflow
+              </Typography>
+              <Stepper activeStep={activeStepIndex} orientation="vertical">
+                {steps.map((step, index) => {
+                  const stepRevealed = revealed[step.key] || 0;
+                  const isCurrent = !isCompleted && index === currentIndex;
+                  const isComplete = isCompleted || index < currentIndex;
+                  return (
+                    <Step key={step.key} completed={isComplete}>
+                      <StepLabel
+                        icon={isComplete ? <CheckCircle /> : <RadioButtonUnchecked />}
+                      >
+                        <Typography variant="h6">
+                          {index + 1}. {step.title}
+                        </Typography>
+                      </StepLabel>
+                      <StepContent>
+                        {isCurrent ? (
+                          <Box>
+                            <Typography variant="subtitle2" gutterBottom>
+                              Tasks ({checkedTasks}/{totalTasks} checked)
+                            </Typography>
+                            {step.tasks.map((task, taskIndex) => {
+                              const taskKey = `${step.key}:${taskIndex}`;
+                              return (
+                                <FormControlLabel
+                                  key={taskKey}
+                                  sx={{ display: 'flex', alignItems: 'flex-start', mb: 0.5 }}
+                                  control={
+                                    <Checkbox
+                                      checked={Boolean(taskChecks[taskKey])}
+                                      onChange={(event) => handleTaskToggle(taskKey, event.target.checked)}
+                                      size="small"
                                     />
-                                  ))}
-                                </FormGroup>
-                              )}
-                              {question.type === 'checkbox' && (
-                                <FormGroup>
-                                  {question.options.map((option) => (
-                                    <FormControlLabel
-                                      key={option}
-                                      control={
-                                        <Checkbox
-                                          checked={stepAnswers[`${index}_${question.id}`]?.includes(option) || false}
-                                          onChange={(e) => {
-                                            const current = stepAnswers[`${index}_${question.id}`] || [];
-                                            const updated = e.target.checked 
-                                              ? [...current, option]
-                                              : current.filter(item => item !== option);
-                                            handleAnswer(index, question.id, updated);
-                                          }}
-                                        />
-                                      }
-                                      label={option}
-                                    />
-                                  ))}
-                                </FormGroup>
-                              )}
-                              {question.type === 'text' && (
-                                <TextField
-                                  fullWidth
-                                  multiline
-                                  rows={3}
-                                  variant="outlined"
-                                  value={stepAnswers[`${index}_${question.id}`] || ''}
-                                  onChange={(e) => handleAnswer(index, question.id, e.target.value)}
-                                  placeholder="Enter your detailed response..."
+                                  }
+                                  label={<Typography variant="body2">{task}</Typography>}
                                 />
-                              )}
+                              );
+                            })}
+
+                            {stepRevealed > 0 && (
+                              <Box sx={{ mt: 2 }}>
+                                {step.hints.slice(0, stepRevealed).map((hint, hintIndex) => (
+                                  <Alert key={hintIndex} severity="info" icon={<Lightbulb />} sx={{ mb: 1 }}>
+                                    <Typography variant="body2">{hint}</Typography>
+                                  </Alert>
+                                ))}
+                              </Box>
+                            )}
+
+                            <Divider sx={{ my: 2 }} />
+                            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                              <Button
+                                variant="contained"
+                                onClick={handleCompleteStep}
+                                disabled={submitting}
+                                startIcon={<CheckCircle />}
+                              >
+                                {submitting ? 'Saving...' : index === steps.length - 1 ? 'Complete Drill' : `Complete ${step.title}`}
+                              </Button>
+                              <Button
+                                variant="outlined"
+                                onClick={handleUseHint}
+                                disabled={usingHint || !canRevealMore}
+                                startIcon={<HelpOutline />}
+                              >
+                                {canRevealMore
+                                  ? `Use Hint (${hintsForCurrentStep.length - revealedForCurrentStep} left, penalty applies)`
+                                  : 'No Hints Left'}
+                              </Button>
                             </Box>
-                          ))}
-                          <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
-                            <Button
-                              variant="contained"
-                              onClick={() => handleStepComplete(index)}
-                              disabled={index !== currentStep}
-                              startIcon={<Send />}
-                            >
-                              Complete Step
-                            </Button>
-                            <Button
-                              variant="outlined"
-                              onClick={() => getHint(index)}
-                              startIcon={<HelpOutline />}
-                              disabled={hints[index]}
-                            >
-                              {hints[index] ? 'Hint Used' : 'Get Hint'}
-                            </Button>
                           </Box>
-                        </StepContent>
-                      </Step>
-                    ))}
-                  </Stepper>
-                </Box>
-              )}
-              {tabValue === 1 && (
-                <Box>
-                  <Typography variant="h6" gutterBottom>
-                    Available Security Tools
-                  </Typography>
-                  <Grid container spacing={2}>
-                    {['SIEM Dashboard', 'Log Analyzer', 'Wireshark', 'Network Scanner', 'Vulnerability Scanner'].map((tool) => (
-                      <Grid item xs={12} sm={6} md={4} key={tool}>
-                        <Card variant="outlined" sx={{ p: 2, textAlign: 'center' }}>
-                          <Security color="primary" sx={{ mb: 1 }} />
-                          <Typography variant="subtitle1">{tool}</Typography>
-                          <Button size="small" sx={{ mt: 1 }}>
-                            Launch
-                          </Button>
-                        </Card>
-                      </Grid>
-                    ))}
-                  </Grid>
-                </Box>
-              )}
-              {tabValue === 2 && (
-                <Box>
-                  <Typography variant="h6" gutterBottom>
-                    Collected Evidence
-                  </Typography>
-                  <List>
-                    <ListItem>
-                      <ListItemIcon><Assignment /></ListItemIcon>
-                      <ListItemText 
-                        primary="System Logs" 
-                        secondary="Web server access logs showing suspicious requests" 
-                      />
-                    </ListItem>
-                    <ListItem>
-                      <ListItemIcon><Timeline /></ListItemIcon>
-                      <ListItemText 
-                        primary="Network Traffic" 
-                        secondary="Packet capture showing SQL injection attempts" 
-                      />
-                    </ListItem>
-                    <ListItem>
-                      <ListItemIcon><Security /></ListItemIcon>
-                      <ListItemText 
-                        primary="Database Logs" 
-                        secondary="Evidence of unauthorized data access" 
-                      />
-                    </ListItem>
-                  </List>
-                </Box>
-              )}
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            {step.tasks.length} tasks{isComplete ? ' — completed' : ' — available after the previous step'}
+                          </Typography>
+                        )}
+                      </StepContent>
+                    </Step>
+                  );
+                })}
+              </Stepper>
             </CardContent>
           </Card>
         </Grid>
-        {}
+
         <Grid item xs={12} lg={4}>
-          <Grid container spacing={2}>
-            {}
-            <Grid item xs={12}>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>
-                    Progress Summary
-                  </Typography>
-                  <Box sx={{ mb: 2 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Step {currentStep + 1} of {mockSteps.length}
-                    </Typography>
-                    <LinearProgress 
-                      variant="determinate" 
-                      value={((currentStep) / mockSteps.length) * 100} 
-                      sx={{ mt: 1 }}
-                    />
-                  </Box>
-                  <List dense>
-                    <ListItem>
-                      <ListItemText primary="Time Elapsed" secondary={formatTime(timer)} />
-                    </ListItem>
-                    <ListItem>
-                      <ListItemText primary="Hints Used" secondary={Object.keys(hints).length} />
-                    </ListItem>
-                    <ListItem>
-                      <ListItemText primary="Steps Completed" secondary={`${currentStep}/${mockSteps.length}`} />
-                    </ListItem>
-                  </List>
-                </CardContent>
-              </Card>
-            </Grid>
-            {}
-            <Grid item xs={12}>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>
-                    Active Alerts
-                  </Typography>
-                  <Alert severity="error" sx={{ mb: 1 }}>
-                    <Typography variant="body2">
-                      SQL Injection detected on /login endpoint
-                    </Typography>
-                  </Alert>
-                  <Alert severity="warning" sx={{ mb: 1 }}>
-                    <Typography variant="body2">
-                      Unusual database query patterns observed
-                    </Typography>
-                  </Alert>
-                  <Alert severity="info">
-                    <Typography variant="body2">
-                      Monitoring systems active and collecting data
-                    </Typography>
-                  </Alert>
-                </CardContent>
-              </Card>
-            </Grid>
-          </Grid>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" gutterBottom>
+                Progress Summary
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Step {Math.min(currentIndex + 1, steps.length)} of {steps.length}: {isCompleted ? 'Completed' : currentStep?.title}
+              </Typography>
+              <LinearProgress
+                variant="determinate"
+                value={(activeStepIndex / steps.length) * 100}
+                sx={{ mt: 1, mb: 2, height: 8, borderRadius: 4 }}
+              />
+              <List dense>
+                <ListItem disableGutters>
+                  <ListItemText primary="Scenario" secondary={scenario.title} />
+                </ListItem>
+                <ListItem disableGutters>
+                  <ListItemText primary="Status" secondary={attempt.status} />
+                </ListItem>
+                <ListItem disableGutters>
+                  <ListItemText primary="Current score" secondary={`${attempt.score} / ${attempt.maxScore}`} />
+                </ListItem>
+                <ListItem disableGutters>
+                  <ListItemText primary="Hints used" secondary={attempt.hintsUsed} />
+                </ListItem>
+              </List>
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<ArrowBack />}
+                onClick={() => navigate('/scenarios')}
+                sx={{ mb: 1 }}
+              >
+                Back to Scenarios
+              </Button>
+              <Button
+                fullWidth
+                variant="text"
+                onClick={() => navigate(`/scenarios/${scenario._id}`)}
+              >
+                View Scenario Details
+              </Button>
+            </CardContent>
+          </Card>
         </Grid>
       </Grid>
-      {}
-      <Dialog 
-        open={showHintDialog} 
-        onClose={() => setShowHintDialog(false)}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>
-          <HelpOutline sx={{ mr: 1, verticalAlign: 'middle' }} />
-          Hint
-        </DialogTitle>
-        <DialogContent>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Using hints may reduce your final score.
-          </Alert>
-          <Typography variant="body1">
-            {currentHint}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setShowHintDialog(false)}>
-            Close
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 };
+
 export default IncidentResponse;
