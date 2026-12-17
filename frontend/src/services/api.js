@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+// Empty by default: requests go to the same origin under /api and are proxied to
+// the API by Vite (dev/preview) or nginx (Docker). Set VITE_API_URL only when the
+// API is hosted on a different origin.
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export const apiBaseUrl = API_BASE_URL;
 

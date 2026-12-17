@@ -122,18 +122,18 @@ A Mongoose `pre('validate')` hook runs `validateScenarioContent()`: every phase 
 
 ## Frontend
 
-- `services/api.js`: axios instance with `withCredentials`, reads `VITE_API_URL`, attaches `X-CSRF-Token` from the `ir_csrf` cookie on mutations, retries once after `401` via a single-flight `POST /api/auth/refresh` and redirects to `/login` when refresh fails.
-- `contexts/AuthContext.js`: bootstraps the session with `GET /api/auth/me`; no tokens are stored in `localStorage` or memory.
-- `pages/IncidentResponse/IncidentResponse.js`: phase stepper, action checkboxes, submit → graded feedback panel, hints, completed-attempt debrief, live timer, score chip.
-- `components/EvidenceLocker/EvidenceLocker.js`: filterable accordion of evidence artifacts with monospace content.
-- `pages/Leaderboard/Leaderboard.js`: joins the authenticated `leaderboard` Socket.IO room and reloads on `leaderboard:updated`.
-- `pages/Instructor/Instructor.js`: all-attempts table and scenario publish switches (instructor/admin only).
-- `services/socket.js`: one shared Socket.IO client with cookies.
+- `services/api.js`: axios instance with `withCredentials`. The base URL is same-origin `/api` by default; an optional `VITE_API_URL` points to a split API origin. It attaches `X-CSRF-Token` from the `ir_csrf` cookie on mutations, retries once after `401` via a single-flight `POST /api/auth/refresh` and redirects to `/login` when refresh fails.
+- `contexts/AuthContext.jsx`: bootstraps the session with `GET /api/auth/me`; no tokens are stored in `localStorage` or memory.
+- `pages/IncidentResponse/IncidentResponse.jsx`: phase stepper, action checkboxes, submit → graded feedback panel, hints, completed-attempt debrief, live timer, score chip.
+- `components/EvidenceLocker/EvidenceLocker.jsx`: filterable accordion of evidence artifacts with monospace content.
+- `pages/Leaderboard/Leaderboard.jsx`: joins the authenticated `leaderboard` Socket.IO room and reloads on `leaderboard:updated`.
+- `pages/Instructor/Instructor.jsx`: all-attempts table and scenario publish switches (instructor/admin only).
+- `services/socket.js`: one shared Socket.IO client with cookies, connected to the same origin by default.
 
 ## Operational notes
 
 - `GET /health` is used by Docker healthchecks and the deployment smoke test.
-- Frontend source uses `.jsx` for components and `.js` for services. `vite.config.js` splits the bundle into `react`, `mui` and `vendor` chunks and binds the dev server to `127.0.0.1:3000`.
+- Frontend source uses `.jsx` for components and `.js` for services. `vite.config.js` splits the bundle into `react`, `mui` and `vendor` chunks, binds the dev server to `127.0.0.1:3000`, and proxies `/api` and `/socket.io` (WebSocket) to `127.0.0.1:3001`. The nginx image runs the same proxy to the `backend` container in Docker Compose.
 - `POST /api/auth/demo` creates a throw-away student account with random credentials and starts a session; it needs only the CSRF token. Guests have the student role and account for their drill attempts on the leaderboard.
 - Swagger UI (`/api-docs`) is mounted only when `NODE_ENV !== 'production'`.
 - Logs: morgan access logs (skipped in tests); server errors log name, message, method and path without secrets or request bodies.

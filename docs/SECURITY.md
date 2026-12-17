@@ -43,7 +43,7 @@
 
 - [ ] Serve behind HTTPS; set `NODE_ENV=production` and `COOKIE_SECURE=true`.
 - [ ] Set a unique `JWT_SECRET` (≥ 32 chars) and strong database passwords in a secret manager.
-- [ ] Set `CORS_ORIGIN` to the exact web origin(s); update the nginx `connect-src` CSP to your API origin.
+- [ ] Set `CORS_ORIGIN` to the exact web origin(s) you open in a browser. By default the frontend calls the API on its own origin and nginx proxies `/api` and `/socket.io`, so the CSP keeps `connect-src 'self' ws: wss:`. For a split API origin, add that origin to `connect-src` and `CORS_ORIGIN`.
 - [ ] Restrict PostgreSQL and MongoDB to the private network (do not publish their ports publicly).
 - [ ] Replace in-memory rate limiting with a shared store (Redis) if you run more than one API replica.
 - [ ] Add monitoring/alerting for 5xx responses, repeated 401/423 responses and dependency audits.

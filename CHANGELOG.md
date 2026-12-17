@@ -48,6 +48,7 @@ The v2 rebuild turns the project into an evidence-driven, server-graded incident
 
 ### Fixed
 
+- Frontend API calls now use same-origin `/api` and `/socket.io` paths, proxied to the backend by Vite (dev/preview) and nginx (Docker). This fixes data-loading failures caused by opening the app at `http://127.0.0.1:3000` (Vite's printed URL) while the API allowlist and baked API URL only allowed `http://localhost:3000` / `http://localhost:3001`. Both local origins are allowed by default, and `VITE_API_URL` is now optional.
 - A completed drill now loads the indicators-of-compromise debrief immediately after the final phase is graded; before this fix the debrief card stayed empty until the page was reloaded.
 - The loading screen icon import now uses the package root entry so Vite resolves it correctly in both dev and production builds.
 

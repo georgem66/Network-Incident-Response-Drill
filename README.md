@@ -93,6 +93,8 @@ Scenarios are seeded on first boot. To reload them later:
 docker compose exec backend npm run seed:scenarios
 ```
 
+The frontend container serves the app and proxies `/api` and `/socket.io` to the API container, so cookies, login and live updates work from both `http://localhost:3000` and `http://127.0.0.1:3000`. If you open the app at another address, add it to `CORS_ORIGIN` in `.env`.
+
 Optional v1 lab services (`network-sim`, `suricata`) are opt-in and are not started by the command above. Start them with `docker compose --profile lab up -d`.
 
 To try the app with no personal information, click **Try the free demo** on the login page. The server creates a fresh temporary guest student session (no name, email or password from you), limited to 10 sessions per 15 minutes per IP, and guests cannot author scenarios. Guest usernames look like `guest1a2b3c4d5e6f7a8b` and appear on the leaderboard as guest accounts.
@@ -121,10 +123,10 @@ npm run dev              # http://localhost:3001
 
 # 5. Frontend (new terminal)
 cd ../frontend
-cp .env.example .env     # VITE_API_URL=http://localhost:3001
+cp .env.example .env     # optional: VITE_API_URL stays empty for the same-origin /api proxy
 npm ci
 npm run lint && npm run build
-npm run dev              # http://localhost:3000 (or npm start)
+npm run dev              # http://127.0.0.1:3000 (or npm start; also http://localhost:3000)
 ```
 
 ## API overview

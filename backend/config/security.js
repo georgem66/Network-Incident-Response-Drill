@@ -1,7 +1,7 @@
 // Shared HTTP security helpers.
 
 function getAllowedOrigins() {
-  return (process.env.CORS_ORIGIN || 'http://localhost:3000')
+  return (process.env.CORS_ORIGIN || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);

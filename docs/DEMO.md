@@ -31,9 +31,9 @@ npm run dev              # http://localhost:3001
 
 # Terminal 2 — web app
 cd frontend
-cp .env.example .env     # VITE_API_URL=http://localhost:3001
+cp .env.example .env     # optional: VITE_API_URL is empty for the same-origin /api proxy
 npm ci
-npm run dev              # http://localhost:3000
+npm run dev              # http://127.0.0.1:3000 (also works as http://localhost:3000)
 ```
 
 ## 2. Try the free guest demo

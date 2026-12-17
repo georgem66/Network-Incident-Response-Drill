@@ -6,7 +6,7 @@ let socket = null;
 // Single authenticated Socket.IO client (the access cookie is sent with the handshake).
 export function getSocket() {
   if (!socket) {
-    socket = io(apiBaseUrl, {
+    socket = io(apiBaseUrl || window.location.origin, {
       withCredentials: true,
       autoConnect: false,
       transports: ['websocket', 'polling'],

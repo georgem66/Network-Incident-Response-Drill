@@ -22,7 +22,7 @@
 | `REFRESH_TOKEN_DAYS` | `7` | Refresh token lifetime |
 | `COOKIE_SECURE` | `true` in production, else `false` | Add the `Secure` flag to cookies |
 | `COOKIE_DOMAIN`, `COOKIE_SAME_SITE` | —, `lax` | Optional cookie scoping |
-| `CORS_ORIGIN` | `http://localhost:3000` | Comma-separated browser origins |
+| `CORS_ORIGIN` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173` | Comma-separated browser origins; include the exact URL you open (3000 = dev/Docker, 4173 = Vite preview) |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Rate-limit window (15 min) |
 | — | fixed | Guest demo: 10 new sessions per IP per window; auth endpoints: 20; global API: 300 |
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | `admin`, `admin@ir-drill.local`, generated | Used only by `npm run seed:users` |
@@ -32,7 +32,7 @@
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `VITE_API_URL` | `http://localhost:3001` | API origin without `/api`; inlined by Vite at build time |
+| `VITE_API_URL` | empty | Optional API origin without `/api`, inlined by Vite at build time. Empty uses same-origin `/api` and `/socket.io`, proxied to the backend by Vite (dev) or nginx (Docker). Set it only when the API is on a different origin. |
 
 ## Deploy with Docker Compose
 
@@ -47,7 +47,7 @@ What happens on first start:
 - PostgreSQL runs `backend/database/init.sql` (idempotent schema v2, no seeded accounts).
 - MongoDB runs `backend/database/mongo-init.js` (three v2 scenarios with evidence and answer keys).
 - Backend waits for both healthchecks, then syncs models and listens on `:3001`.
-- Frontend nginx serves the Vite production build (`frontend/dist`) on `:3000`.
+- Frontend nginx serves the Vite production build (`frontend/dist`) on `:3000` and proxies `/api` and `/socket.io` (with WebSocket upgrade) to the `backend` container. The browser only talks to its own origin, so cookies, CSRF and the leaderboard socket work from both `http://localhost:3000` and `http://127.0.0.1:3000`.
 - `network-sim` and `suricata` are optional Linux lab fixtures behind the `lab` profile. Start them with `docker compose --profile lab up -d`; they are not needed for the app.
 
 Create admin/instructor accounts:
@@ -139,8 +139,10 @@ node scripts/verify-deployment.mjs http://localhost:3001
 | --- | --- | --- |
 | API exits with `JWT_SECRET must be set` / `at least 32 characters` | Missing or short secret | Set `JWT_SECRET` in `.env` / environment |
 | API exits with `Unable to start server` on Postgres | Wrong DB credentials or DB not healthy | Check `docker compose ps`, `POSTGRES_PASSWORD`, `DB_*` |
+| Frontend shows network errors and `/health` on port 3001 does not answer | Backend is not running, or you opened the Vite dev URL while the API is down | Start the backend (`npm run dev` in `backend/`, or `docker compose up -d`) and check `http://localhost:3001/health`. In dev/preview, the frontend proxies `/api` to port 3001. |
 | Login succeeds but next request returns 403 CSRF | `ir_csrf` cookie missing or header not sent | Call `GET /api/auth/csrf` before mutations; check cookies are not blocked; frontend sends `X-CSRF-Token` automatically |
-| Cookies not sent between web and API origins | Cross-site cookie rules | Serve web and API on the same registrable domain (e.g. `app.example.com` + `api.example.com`), use HTTPS and `COOKIE_SECURE=true`, set `CORS_ORIGIN` to the exact web origin |
+| Frontend loads but data does not load (CORS or 403 "Origin not allowed") | Browser origin is not in `CORS_ORIGIN` (for example you opened `http://127.0.0.1:3000` while `.env` only lists `http://localhost:3000`), or a custom `VITE_API_URL` points to the wrong host | Add every URL you open to `CORS_ORIGIN` (comma-separated) and restart the backend. Leave `VITE_API_URL` empty for the built-in same-origin proxy. |
+| Cookies not sent between web and API origins | Cross-site cookie rules (split deployment only) | Serve web and API on the same registrable domain (e.g. `app.example.com` + `api.example.com`), use HTTPS and `COOKIE_SECURE=true`, set `CORS_ORIGIN` to the exact web origin |
 | Leaderboard shows "Live updates offline" | Socket.IO handshake rejected (no/expired access cookie) or blocked by proxy | Log in again; ensure WebSocket upgrade headers pass through the proxy; check `CORS_ORIGIN` |
 | `npm run seed:users` rejects password | Password policy | Use ≥ 10 chars with upper, lower case and a digit |
 | `npm run db:migrate` fails on an existing database | Insufficient privileges or extension missing | Run as the database owner; ensure `pgcrypto` is available |

@@ -87,7 +87,7 @@ docker compose exec backend sh -lc "ADMIN_PASSWORD='ChooseAStrong9Pass!' npm run
 node scripts/verify-deployment.mjs http://localhost:3001
 ```
 
-Then in a browser at <http://localhost:3000>:
+Then in a browser at <http://localhost:3000> (or <http://127.0.0.1:3000>, the URL Vite prints when you run `npm run dev`):
 
 1. Click **Try the free demo** on the login page → dashboard loads as a guest with no personal data entered. Register a student in a second browser → dashboard loads, no shared demo credentials exist.
 2. Open **SQL Injection Attack** → start drill → Evidence Locker shows 6 artifacts you can filter and expand.

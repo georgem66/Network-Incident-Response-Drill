@@ -2,8 +2,9 @@ FROM node:20-alpine AS build
 
 WORKDIR /app
 
-# Vite inlines VITE_* variables at build time.
-ARG VITE_API_URL=http://localhost:3001
+# Optional: set only when the API is hosted on a different origin. Empty means
+# same-origin /api, proxied by nginx to the backend container.
+ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 
 COPY package*.json ./
