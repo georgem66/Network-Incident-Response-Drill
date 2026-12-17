@@ -207,6 +207,7 @@ const IncidentResponse = () => {
       setSelected([]);
       if (updated.status === 'completed') {
         toast.success(`Drill complete — ${updated.score}/${updated.maxScore} points`);
+        await loadAttempt();
       } else {
         toast.success(`${STEP_META[currentStepKey].title}: +${result.earned}/${result.max} points`);
         if (nextStep) {

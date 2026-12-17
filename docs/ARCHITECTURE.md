@@ -4,7 +4,7 @@
 
 IR Drill Range is a web application with two processes and two data stores:
 
-- **Frontend** — React 18 single-page app (Create React App) served by nginx in Docker, or by the CRA dev server locally.
+- **Frontend** — React 18 single-page app built with Vite 8 and served by nginx in Docker, or by the Vite dev server locally.
 - **Backend** — Express 4 REST API plus Socket.IO, Node.js 20.
 - **PostgreSQL** — users, refresh tokens and drill attempts (Sequelize).
 - **MongoDB** — scenario content: evidence, response phases, action options, hidden answer keys and explanations (Mongoose).
@@ -122,7 +122,7 @@ A Mongoose `pre('validate')` hook runs `validateScenarioContent()`: every phase 
 
 ## Frontend
 
-- `services/api.js`: axios instance with `withCredentials`, attaches `X-CSRF-Token` from the `ir_csrf` cookie on mutations, retries once after `401` via a single-flight `POST /api/auth/refresh` and redirects to `/login` when refresh fails.
+- `services/api.js`: axios instance with `withCredentials`, reads `VITE_API_URL`, attaches `X-CSRF-Token` from the `ir_csrf` cookie on mutations, retries once after `401` via a single-flight `POST /api/auth/refresh` and redirects to `/login` when refresh fails.
 - `contexts/AuthContext.js`: bootstraps the session with `GET /api/auth/me`; no tokens are stored in `localStorage` or memory.
 - `pages/IncidentResponse/IncidentResponse.js`: phase stepper, action checkboxes, submit → graded feedback panel, hints, completed-attempt debrief, live timer, score chip.
 - `components/EvidenceLocker/EvidenceLocker.js`: filterable accordion of evidence artifacts with monospace content.
@@ -133,6 +133,7 @@ A Mongoose `pre('validate')` hook runs `validateScenarioContent()`: every phase 
 ## Operational notes
 
 - `GET /health` is used by Docker healthchecks and the deployment smoke test.
+- Frontend source uses `.jsx` for components and `.js` for services. `vite.config.js` splits the bundle into `react`, `mui` and `vendor` chunks and binds the dev server to `127.0.0.1:3000`.
 - `POST /api/auth/demo` creates a throw-away student account with random credentials and starts a session; it needs only the CSRF token. Guests have the student role and account for their drill attempts on the leaderboard.
 - Swagger UI (`/api-docs`) is mounted only when `NODE_ENV !== 'production'`.
 - Logs: morgan access logs (skipped in tests); server errors log name, message, method and path without secrets or request bodies.

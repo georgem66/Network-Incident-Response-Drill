@@ -32,7 +32,7 @@
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `REACT_APP_API_URL` | `http://localhost:3001` | API origin without `/api`; inlined by CRA |
+| `VITE_API_URL` | `http://localhost:3001` | API origin without `/api`; inlined by Vite at build time |
 
 ## Deploy with Docker Compose
 
@@ -47,7 +47,8 @@ What happens on first start:
 - PostgreSQL runs `backend/database/init.sql` (idempotent schema v2, no seeded accounts).
 - MongoDB runs `backend/database/mongo-init.js` (three v2 scenarios with evidence and answer keys).
 - Backend waits for both healthchecks, then syncs models and listens on `:3001`.
-- Frontend nginx serves the production build on `:3000`.
+- Frontend nginx serves the Vite production build (`frontend/dist`) on `:3000`.
+- `network-sim` and `suricata` are optional Linux lab fixtures behind the `lab` profile. Start them with `docker compose --profile lab up -d`; they are not needed for the app.
 
 Create admin/instructor accounts:
 
@@ -80,8 +81,8 @@ docker compose exec backend npm run seed:scenarios
    ```bash
    cd frontend
    npm ci
-   REACT_APP_API_URL=https://api.example.com CI=true npm run build
-   # serve build/ with nginx using frontend/nginx.conf as the guide
+   VITE_API_URL=https://api.example.com npm run build
+   # serve dist/ with nginx using frontend/nginx.conf as the guide
    ```
    Update `connect-src` in the nginx Content-Security-Policy to your API origin.
 4. Put both behind HTTPS (load balancer or reverse proxy) and set `COOKIE_SECURE=true`, `NODE_ENV=production`, `CORS_ORIGIN=https://app.example.com`.

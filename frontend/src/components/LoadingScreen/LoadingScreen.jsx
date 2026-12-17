@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, CircularProgress, Typography, Paper } from '@mui/material';
-import SecurityIcon from '@mui/icons-material/Security';
+import { Security as SecurityIcon } from '@mui/icons-material';
 const LoadingScreen = () => {
   return (
     <Box

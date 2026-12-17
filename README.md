@@ -2,10 +2,25 @@
 
 [![CI](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/ci.yml/badge.svg)](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/ci.yml)
 [![Security](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/security.yml/badge.svg)](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/security.yml)
+[![CodeQL](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/codeql.yml/badge.svg)](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node.js 20+](https://img.shields.io/badge/node-20%2B-339933.svg)](https://nodejs.org/)
 
 An evidence-driven, server-graded incident response training platform. Students investigate realistic security incidents (SQL injection, phishing with ransomware, SSH brute force), inspect collected evidence, choose response actions phase by phase, and get server-graded feedback with a debrief and explanations.
 
+**Try it free with no personal data:** click **Try the free demo** on the login page to start a temporary guest student session. No account, email or password is needed. Run the app locally with Docker Compose (see [Quick start](#quick-start-docker-compose)) or follow the [demo walkthrough](docs/DEMO.md). A public hosted instance is not online yet.
+
 **Why it is different from a quiz app:** the browser never sees the answer key. The client submits only the action IDs it selected; the server grades each phase against hidden answer keys and recomputes the score from stored data.
+
+## Screenshots
+
+| Login with free guest demo | Evidence-driven drill workspace |
+| --- | --- |
+| ![Login page with the Try the free demo button](docs/screenshots/01-login.png) | ![Drill workspace with response phases and Evidence Locker](docs/screenshots/02-drill.png) |
+| **Completed drill debrief** | **Live leaderboard** |
+| ![Debrief with score, IOC list and progress summary](docs/screenshots/03-debrief.png) | ![Leaderboard with live updates](docs/screenshots/04-leaderboard.png) |
+
+All screenshots come from a real local run of the production web build against the API, PostgreSQL and MongoDB.
 
 ## How a drill works
 
@@ -31,7 +46,7 @@ An evidence-driven, server-graded incident response training platform. Students 
 
 ```text
 ┌────────────────────────┐        cookies + CSRF + Socket.IO        ┌──────────────────────────┐
-│ React 18 + MUI (CRA)   │ ───────────────────────────────────────▶ │ Express API (Node 20)    │
+│ React 18 + MUI (Vite)  │ ───────────────────────────────────────▶ │ Express API (Node 20)    │
 │ Evidence Locker · Drill│ ◀─────────────────────────────────────── │ Cookie auth · Grading     │
 │ Leaderboard (live)     │          JSON, sanitized data            │ RBAC · Joi validation    │
 └────────────────────────┘                                          └────────────┬─────────────┘
@@ -45,12 +60,12 @@ An evidence-driven, server-graded incident response training platform. Students 
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 18, Material UI 5, React Router 6, react-hook-form, socket.io-client, CRA 5 |
-| Backend | Node.js 20, Express 4, Sequelize 6 (PostgreSQL 15+), Mongoose 7 (MongoDB 6), Socket.IO 4, Joi, helmet, express-rate-limit, bcrypt |
+| Frontend | React 18.3, Material UI 5.18, React Router 7, react-hook-form, socket.io-client 4.8, Vite 8, ESLint 10 |
+| Backend | Node.js 20, Express 4, Sequelize 6.37 (PostgreSQL 15+), Mongoose 9.13 (MongoDB 6+), Socket.IO 4, Joi, helmet, express-rate-limit, bcrypt 6 |
 | Security | httpOnly access + refresh cookies, CSRF double-submit, refresh-token rotation with reuse detection, account lockout, server-side grading, answer sanitization |
-| Infra | Docker Compose (PostgreSQL, MongoDB, API, nginx-served frontend), GitHub Actions CI + security workflow |
+| Infra | Docker Compose (PostgreSQL, MongoDB, API, nginx-served frontend), GitHub Actions CI + security workflow + CodeQL, Dependabot |
 
-More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/TESTING.md](docs/TESTING.md)
+More detail: [docs/DEMO.md](docs/DEMO.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/TESTING.md](docs/TESTING.md)
 
 ## Quick start (Docker Compose)
 
@@ -78,6 +93,8 @@ Scenarios are seeded on first boot. To reload them later:
 docker compose exec backend npm run seed:scenarios
 ```
 
+Optional v1 lab services (`network-sim`, `suricata`) are opt-in and are not started by the command above. Start them with `docker compose --profile lab up -d`.
+
 To try the app with no personal information, click **Try the free demo** on the login page. The server creates a fresh temporary guest student session (no name, email or password from you), limited to 10 sessions per 15 minutes per IP, and guests cannot author scenarios. Guest usernames look like `guest1a2b3c4d5e6f7a8b` and appear on the leaderboard as guest accounts.
 
 You can also register a normal student account at <http://localhost:3000/register>. There are **no default or shared accounts**.
@@ -104,9 +121,10 @@ npm run dev              # http://localhost:3001
 
 # 5. Frontend (new terminal)
 cd ../frontend
-cp .env.example .env     # REACT_APP_API_URL=http://localhost:3001
+cp .env.example .env     # VITE_API_URL=http://localhost:3001
 npm ci
-npm start                # http://localhost:3000
+npm run lint && npm run build
+npm run dev              # http://localhost:3000 (or npm start)
 ```
 
 ## API overview
@@ -150,9 +168,9 @@ Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
 cd backend
 npm test
 
-# Frontend production build (warnings fail when CI=true)
+# Frontend: lint (zero warnings) + production build
 cd frontend
-CI=true npm run build
+npm run lint && npm run build
 
 # Post-deployment smoke test against a running API
 node scripts/verify-deployment.mjs http://localhost:3001
@@ -160,7 +178,7 @@ node scripts/verify-deployment.mjs http://localhost:3001
 
 Backend coverage includes grading rules (partial credit, wrong-answer penalty, speed bonus, score clamping), scenario sanitization, seed contract validation, password policy, JWT/cookie/CSRF handling, login lockout, refresh rotation and reuse detection, password change, IDOR protection, RBAC, authoring validation, leaderboard and tools. See [docs/TESTING.md](docs/TESTING.md).
 
-GitHub Actions runs CI (backend tests + frontend build) and a security workflow (npm audit + gitleaks). If Actions cannot start because of an account billing lock, run the commands above locally.
+GitHub Actions runs CI (backend tests + frontend lint and build), a security workflow (npm audit + gitleaks), CodeQL analysis and weekly Dependabot updates. If Actions cannot start because of an account billing lock, run the commands above locally.
 
 ## Project structure
 
@@ -181,13 +199,16 @@ backend/
 frontend/src/
   services/api.js            Axios with cookies, CSRF header, single-flight token refresh
   services/socket.js         Authenticated Socket.IO client
-  contexts/AuthContext.js    Session bootstrap via /auth/me (no tokens in localStorage)
+  contexts/AuthContext.jsx   Session bootstrap via /auth/me (no tokens in localStorage)
   components/EvidenceLocker/ Evidence artifact viewer (filters, expandable artifacts)
+  components/LoadingScreen/  App loading state
+  vite.config.js             Vite 8 config, /api dev proxy, chunk splitting
+  eslint.config.js           ESLint 10 flat config
   pages/                     Login, Register, Dashboard, Scenarios, ScenarioDetail,
                              IncidentResponse (graded drill), Tools, Leaderboard, Profile, Instructor
 scripts/verify-deployment.mjs Post-deployment smoke test
-docs/                        ARCHITECTURE, SECURITY, TESTING, DEPLOYMENT, plans/V2_MASTER_PLAN.md
-.github/                     CI + Security workflows, issue and PR templates
+docs/                        DEMO, ARCHITECTURE, SECURITY, TESTING, DEPLOYMENT, screenshots/
+.github/                     CI, Security and CodeQL workflows, Dependabot, issue and PR templates
 ```
 
 ## Limitations
@@ -197,6 +218,14 @@ docs/                        ARCHITECTURE, SECURITY, TESTING, DEPLOYMENT, plans/
 - Rate limiting is in-memory per backend process (not shared across replicas).
 - Two data stores are used on purpose (PostgreSQL for identity/attempts, MongoDB for scenario content); schema changes are applied with `npm run db:migrate`.
 - Not production-hardened for untrusted internet exposure without HTTPS, a real reverse proxy, external rate-limit storage and monitoring. See [docs/SECURITY.md](docs/SECURITY.md).
+
+## Community
+
+- [Contributing guide](CONTRIBUTING.md) — local setup, coding style and pull request steps.
+- [Code of Conduct](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1.
+- [Security policy](SECURITY.md) — report vulnerabilities privately through GitHub Security Advisories.
+- [Changelog](CHANGELOG.md) — release history and planned work.
+- [Demo walkthrough](docs/DEMO.md) — try the free guest demo step by step.
 
 ## License
 

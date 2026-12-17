@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }) => {
       await ensureCsrfToken();
       const response = await authService.getCurrentUser();
       setUser(response.data.data.user);
-    } catch (err) {
+    } catch {
       setUser(null);
     } finally {
       setLoading(false);
@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Login failed';
       setError(errorMessage);
-      throw new Error(errorMessage);
+      throw new Error(errorMessage, { cause: err });
     } finally {
       setBusy(false);
     }
@@ -56,7 +56,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Registration failed';
       setError(errorMessage);
-      throw new Error(errorMessage);
+      throw new Error(errorMessage, { cause: err });
     } finally {
       setBusy(false);
     }
@@ -74,7 +74,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Could not start the demo';
       setError(errorMessage);
-      throw new Error(errorMessage);
+      throw new Error(errorMessage, { cause: err });
     } finally {
       setBusy(false);
     }
@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }) => {
     try {
       await ensureCsrfToken();
       await authService.logout();
-    } catch (err) {
+    } catch {
       // Local state is cleared even if the network call fails.
     } finally {
       closeSocket();
@@ -98,7 +98,7 @@ export const AuthProvider = ({ children }) => {
       const response = await authService.getCurrentUser();
       setUser(response.data.data.user);
       return response.data.data.user;
-    } catch (err) {
+    } catch {
       return null;
     }
   }, []);

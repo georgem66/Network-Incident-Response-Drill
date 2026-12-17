@@ -1,2 +1,20 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalise line endings in the repository and in checkouts.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+
+# Generated lockfiles: keep them, but reduce diff noise in reviews.
+package-lock.json -diff linguist-generated=true
+
+# Shell scripts must keep LF even on Windows.
+*.sh text eol=lf
+
+# Documentation
+*.md text diff=markdown

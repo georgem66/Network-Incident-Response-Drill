@@ -38,7 +38,8 @@ const Register = () => {
   const watchPassword = watch('password', '');
   const onSubmit = async (data) => {
     try {
-      const { confirmPassword, ...userData } = data;
+      const userData = { ...data };
+      delete userData.confirmPassword;
       await registerUser(userData);
       toast.success('Account created successfully!');
       navigate('/dashboard');

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 export const apiBaseUrl = API_BASE_URL;
 
@@ -17,7 +17,7 @@ export const readCookie = (name) => {
   if (!entry) return null;
   try {
     return decodeURIComponent(entry.slice(prefix.length));
-  } catch (error) {
+  } catch {
     return entry.slice(prefix.length);
   }
 };
@@ -61,7 +61,7 @@ api.interceptors.response.use(
       try {
         await refreshSession();
         return api(original);
-      } catch (refreshError) {
+      } catch {
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }

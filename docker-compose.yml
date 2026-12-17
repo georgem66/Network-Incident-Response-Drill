@@ -80,7 +80,7 @@ services:
     build:
       context: ./frontend
       args:
-        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:3001}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
     ports:
       - "3000:80"
     depends_on:
@@ -96,7 +96,9 @@ services:
 
   # Optional lab fixtures — NOT wired to the API; sample tool data comes from
   # backend/routes/tools.js. Linux-only (network_mode: host for Suricata).
+  # Start with: docker compose --profile lab up -d
   network-sim:
+    profiles: ["lab"]
     build: ./docker/network-sim
     privileged: true
     cap_add:
@@ -114,6 +116,7 @@ services:
       - app-network
 
   suricata:
+    profiles: ["lab"]
     build: ./docker/suricata
     network_mode: host
     cap_add:

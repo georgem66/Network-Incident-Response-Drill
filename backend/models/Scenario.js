@@ -136,12 +136,11 @@ const scenarioSchema = new mongoose.Schema({
   toObject: { virtuals: true }
 });
 
-scenarioSchema.pre('validate', function(next) {
+scenarioSchema.pre('validate', function validateScenario() {
   const problems = validateScenarioContent(this);
   if (problems.length > 0) {
-    return next(new Error(`Invalid scenario content: ${problems.join('; ')}`));
+    throw new Error(`Invalid scenario content: ${problems.join('; ')}`);
   }
-  return next();
 });
 
 scenarioSchema.index({ severity: 1 });

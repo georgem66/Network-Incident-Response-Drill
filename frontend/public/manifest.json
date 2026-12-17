@@ -1,23 +1,18 @@
 {
   "short_name": "IR Drill",
-  "name": "Network Incident Response Drill Platform",
-  "description": "Interactive platform for learning network incident response procedures",
+  "name": "IR Drill Range — Incident Response Training",
+  "description": "Evidence-driven, server-graded incident response training platform",
   "icons": [
     {
       "src": "favicon.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
-    },
-    {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
   "theme_color": "#1976d2",
   "background_color": "#ffffff",
-  "categories": ["education", "security", "training"],
-  "orientation": "portrait-primary"
+  "categories": ["education", "security", "training"]
 }

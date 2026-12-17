@@ -12,7 +12,7 @@ Describe the change and the related issue.
 
 ## Testing
 - [ ] `cd backend && npm test`
-- [ ] `cd frontend && CI=true npm run build`
+- [ ] `cd frontend && npm run lint && npm run build`
 - [ ] Manual check (describe):
 
 ## Checklist

@@ -6,8 +6,8 @@
 # Backend: 6 suites, 43 tests — no database or network needed
 cd backend && npm test
 
-# Frontend: production build (ESLint warnings fail when CI=true)
-cd frontend && CI=true npm run build
+# Frontend: lint (zero warnings) and production build (Vite)
+cd frontend && npm run lint && npm run build
 
 # Deployment smoke test against a running API
 node scripts/verify-deployment.mjs http://localhost:3001
@@ -99,6 +99,6 @@ Then in a browser at <http://localhost:3000>:
 
 ## Gaps
 
-- No browser automation (Playwright/Cypress) is checked in; UI was verified manually and the frontend production build is part of CI.
+- No browser automation (Playwright/Cypress) is checked in; UI is verified manually and the frontend lint + production build are part of CI.
 - API tests use in-memory fakes for Sequelize/Mongoose rather than a live database. The Docker Compose path exercises the real databases; a CI service-container integration job is a sensible next step.
 - GitHub Actions workflows are defined but were blocked on the owner's account by a billing lock; all checks were run locally.
