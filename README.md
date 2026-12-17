@@ -8,7 +8,7 @@
 
 An evidence-driven, server-graded incident response training platform. Students investigate realistic security incidents (SQL injection, phishing with ransomware, SSH brute force, prompt injection in an AI assistant, and an AI operations agent accident), inspect collected evidence, choose response actions phase by phase, and get server-graded feedback with a debrief and explanations.
 
-**Try it free with no personal data:** click **Try the free demo** on the login page to start a temporary guest student session. No account, email or password is needed. Run the app locally with Docker Compose (see [Quick start](#quick-start-docker-compose)) or follow the [demo walkthrough](docs/DEMO.md). A public hosted instance is not online yet.
+**Try it free with no personal data:** click **Start the free guest demo** on the login page to start a temporary guest student session. No account, email or password is needed. Run the app locally with Docker Compose (see [Quick start](#quick-start-docker-compose)) or follow the [demo walkthrough](docs/DEMO.md). A public hosted instance is not online yet.
 
 **Why it is different from a quiz app:** the browser never sees the answer key. The client submits only the action IDs it selected; the server grades each phase against hidden answer keys and recomputes the score from stored data.
 
@@ -16,7 +16,7 @@ An evidence-driven, server-graded incident response training platform. Students 
 
 | Login with free guest demo | Evidence-driven drill workspace |
 | --- | --- |
-| ![Login page with the Try the free demo button](docs/screenshots/01-login.png) | ![Drill workspace with response phases and Evidence Locker](docs/screenshots/02-drill.png) |
+| ![Login page with the Start the free guest demo button](docs/screenshots/01-login.png) | ![Drill workspace with response phases and Evidence Locker](docs/screenshots/02-drill.png) |
 | **Completed drill debrief** | **Live leaderboard** |
 | ![Debrief with score, IOC list and progress summary](docs/screenshots/03-debrief.png) | ![Leaderboard with live updates](docs/screenshots/04-leaderboard.png) |
 
@@ -97,7 +97,7 @@ The frontend container serves the app and proxies `/api` and `/socket.io` to the
 
 Optional v1 lab services (`network-sim`, `suricata`) are opt-in and are not started by the command above. Start them with `docker compose --profile lab up -d`.
 
-To try the app with no personal information, click **Try the free demo** on the login page. The server creates a fresh temporary guest student session (no name, email or password from you), limited to 10 sessions per 15 minutes per IP, and guests cannot author scenarios. Guest usernames look like `guest1a2b3c4d5e6f7a8b` and appear on the leaderboard as guest accounts.
+To try the app with no personal information, click **Start the free guest demo** on the login page. The server creates a fresh temporary guest student session (no name, email or password from you), limited to 10 sessions per 15 minutes per IP, and guests cannot author scenarios. Guest usernames look like `guest1a2b3c4d5e6f7a8b` and appear on the leaderboard as guest accounts.
 
 You can also register a normal student account at <http://localhost:3000/register>. There are **no default or shared accounts**.
 

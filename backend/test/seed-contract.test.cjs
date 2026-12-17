@@ -34,7 +34,7 @@ function loadSeed() {
   return inserted;
 }
 
-test('mongo-init.js seeds v2 scenarios that pass the Mongoose Scenario schema', () => {
+test('mongo-init.js seeds v2 scenarios that pass the Mongoose Scenario schema', async () => {
   const inserted = loadSeed();
   const scenarios = inserted.scenarios;
   assert.equal(scenarios.length, 5);
@@ -45,8 +45,7 @@ test('mongo-init.js seeds v2 scenarios that pass the Mongoose Scenario schema', 
   for (const raw of scenarios) {
     assert.equal(raw.schemaVersion, 2);
     const doc = new Scenario(raw);
-    const error = doc.validateSync();
-    assert.equal(error, undefined, `${raw._id} failed validation: ${error?.message}`);
+    await doc.validate();
     assert.ok(doc.evidence.length >= 6, `${raw._id} has evidence artifacts`);
     assert.ok(doc.learningObjectives.length > 0);
     assert.ok(doc.attackVector.type);

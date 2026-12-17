@@ -33,8 +33,9 @@ async function main() {
     if (problems.length > 0) {
       throw new Error(`${doc._id}: ${problems.join('; ')}`);
     }
-    const validationError = new Scenario(doc).validateSync();
-    if (validationError) {
+    try {
+      await new Scenario(doc).validate();
+    } catch (validationError) {
       throw new Error(`${doc._id}: ${validationError.message}`);
     }
   }

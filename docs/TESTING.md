@@ -36,8 +36,8 @@ node scripts/verify-deployment.mjs http://localhost:3001
 - Worked example: 72 earned − 2 hint + 20 speed = 90/100.
 - Score clamps to `[0, maxScore]`.
 
-### `scenarios.test.cjs` (6 tests)
-- Three seed scenarios, 6 evidence artifacts each, ≥5 options and ≥2 correct actions per phase, perfect run = 80 + 20 = 100.
+### `scenarios.test.cjs` (7 tests)
+- Five seed scenarios (including the two AI incidents), 6 evidence artifacts each, ≥5 options and ≥2 correct actions per phase, perfect run = 80 + 20 = 100.
 - Public scenario strips `correctActionIds`, `hints`, `explanation`, `indicatorsOfCompromise`; keeps public action options and evidence.
 - Summary view omits evidence and phases.
 - Author view includes hidden answer data.
@@ -52,7 +52,7 @@ node scripts/verify-deployment.mjs http://localhost:3001
 - Cookie attributes: `HttpOnly` on access/refresh, not on CSRF; paths `/` and `/api/auth`; `Secure` when `COOKIE_SECURE=true`; clearing uses `Max-Age=0`.
 - CSRF middleware: safe methods pass; missing/mismatched token → 403; evil Origin → 403; matching token + allowed Origin → 200.
 
-### `api.test.cjs` (14 tests)
+### `api.test.cjs` (15 tests)
 1. Unauthenticated API → 401; CSRF-less mutation → 403; wrong token → 403; bad Origin → 403.
 2. Register weak password → 400; strong password → 201; `role`/`isActive` injected in body ignored; cookies set; `/auth/me` works; duplicate → 409.
 3. Five failed logins set `lockedUntil`; correct password then returns 423.
@@ -66,6 +66,7 @@ node scripts/verify-deployment.mjs http://localhost:3001
 11. Leaderboard ranks by score, user stats, instructor all-attempts, invalid limit → 400.
 12. Deleting a scenario with attempts → 409.
 13. Tools endpoints return `sample: true`; invalid syslog level → 400.
+14. Every seeded scenario can be started and completed through the API with a perfect score and a five-step debrief.
 
 ### `seed-contract.test.cjs` (3 tests)
 - Seed scenarios pass Mongoose validation, have objectives/hints/options/correct answers/explanations.
@@ -89,7 +90,7 @@ node scripts/verify-deployment.mjs http://localhost:3001
 
 Then in a browser at <http://localhost:3000> (or <http://127.0.0.1:3000>, the URL Vite prints when you run `npm run dev`):
 
-1. Click **Try the free demo** on the login page → dashboard loads as a guest with no personal data entered. Register a student in a second browser → dashboard loads, no shared demo credentials exist.
+1. Click **Start the free guest demo** on the login page → dashboard loads as a guest with no personal data entered. Register a student in a second browser → dashboard loads, no shared demo credentials exist.
 2. Open **SQL Injection Attack** → start drill → Evidence Locker shows 6 artifacts you can filter and expand.
 3. Select 2 of the 3 correct actions → submit → 11/16 with the missed action and debrief shown.
 4. Use a hint → score drops by 2 and only one hint text appears.

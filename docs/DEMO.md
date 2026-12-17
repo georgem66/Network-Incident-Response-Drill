@@ -39,7 +39,7 @@ npm run dev              # http://127.0.0.1:3000 (also works as http://localhost
 ## 2. Try the free guest demo
 
 1. Open <http://localhost:3000/login>.
-2. Click **Try the free demo**. You get a temporary student session (`guest...@demo.local`) with no name, email or password from you. The server creates a new guest for each click and rate-limits requests to 10 sessions per 15 minutes per IP.
+2. Click **Start the free guest demo**. You get a temporary student session (`guest...@demo.local`) with no name, email or password from you. The server creates a new guest for each click and rate-limits requests to 10 sessions per 15 minutes per IP.
 3. The Dashboard lists five scenarios: SQL injection, phishing with ransomware, SSH brute force, prompt injection in a support AI assistant, and an AI operations agent accident. Click **Start** on **SQL Injection Attack on Web Application** to enter the drill directly.
 
 ![Login page with the free demo button](screenshots/01-login.png)
