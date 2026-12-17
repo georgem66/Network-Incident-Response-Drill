@@ -62,6 +62,24 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const startDemo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await ensureCsrfToken();
+      const response = await authService.startDemo();
+      const payload = response.data.data;
+      setUser(payload.user);
+      return payload;
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || 'Could not start the demo';
+      setError(errorMessage);
+      throw new Error(errorMessage);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const logout = async () => {
     try {
       await ensureCsrfToken();
@@ -94,6 +112,7 @@ export const AuthProvider = ({ children }) => {
     error,
     login,
     register,
+    startDemo,
     logout,
     refreshUser,
     clearError,

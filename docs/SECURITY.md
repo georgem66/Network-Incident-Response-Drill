@@ -20,7 +20,7 @@
 | CSRF on state-changing requests | Double-submit token: `X-CSRF-Token` must equal the `ir_csrf` cookie; `Origin` header checked against `CORS_ORIGIN` allowlist | `middleware/csrf.js` |
 | Refresh token theft/replay | Refresh tokens are 48 random bytes, stored only as SHA-256 hashes, rotated on use; presenting a revoked token revokes all sessions for that user | `routes/auth.js`, `models/RefreshToken.js` |
 | Password guessing / credential stuffing | Minimum 10 chars with upper, lower case and a digit; common-password deny list; bcrypt cost 12; lockout after 5 failures for 15 minutes; generic errors; timing equalisation for unknown usernames; 20 requests/15 min on auth endpoints | `services/password.js`, `routes/auth.js`, `app.js` |
-| Default/demo credentials | No seeded accounts in `init.sql`; no demo credentials in the login page; `seed:users` requires policy-compliant passwords or generates a random one printed once | `database/init.sql`, `scripts/seed-users.js` |
+| Default/demo credentials | No seeded accounts in `init.sql` and no shared demo passwords; the guest demo endpoint creates a unique throw-away student session with a random password, no personal data, a 10-per-15-minute IP limit and no authoring rights; `seed:users` requires policy-compliant passwords or generates a random one printed once | `database/init.sql`, `routes/auth.js`, `app.js`, `scripts/seed-users.js` |
 | Weak JWT secret | Server refuses to start without `JWT_SECRET`; production requires at least 32 characters; access tokens carry issuer, audience and `tokenType: access` | `server.js`, `services/tokens.js` |
 | Injection (SQL/NoSQL) | Sequelize ORM with bound parameters; Mongoose casts `_id`, which is slug-validated by Joi; all inputs validated with Joi and unknown keys stripped | `middleware/validate.js`, routes |
 | Large bodies / DoS | JSON and URL-encoded body limit 100 KB; global 300 requests/15 min per IP; auth 20/15 min | `app.js` |
@@ -48,6 +48,13 @@
 - [ ] Replace in-memory rate limiting with a shared store (Redis) if you run more than one API replica.
 - [ ] Add monitoring/alerting for 5xx responses, repeated 401/423 responses and dependency audits.
 - [ ] Back up PostgreSQL and MongoDB; test restores (see [DEPLOYMENT.md](DEPLOYMENT.md)).
+
+## Guest demo accounts
+
+- `POST /api/auth/demo` creates `guest<16 hex>` users with `@demo.local` email, a random 52-character password and role `student`. No data comes from the visitor.
+- Limits: 10 demo sessions per 15 minutes per IP; the global 300 requests/15 minutes limit still applies.
+- Guests can do every drill action and appear on the leaderboard. They cannot author, publish, delete or list other users.
+- Guest accounts are real database rows. For a long-running public demo, delete old guest rows with `UPDATE users SET is_active = false WHERE username LIKE 'guest%' AND created_at < NOW() - INTERVAL '7 days';` or schedule a cleanup.
 
 ## Known limitations (accepted for a portfolio build)
 

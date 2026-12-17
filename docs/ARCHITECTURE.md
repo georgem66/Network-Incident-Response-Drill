@@ -133,6 +133,7 @@ A Mongoose `pre('validate')` hook runs `validateScenarioContent()`: every phase 
 ## Operational notes
 
 - `GET /health` is used by Docker healthchecks and the deployment smoke test.
+- `POST /api/auth/demo` creates a throw-away student account with random credentials and starts a session; it needs only the CSRF token. Guests have the student role and account for their drill attempts on the leaderboard.
 - Swagger UI (`/api-docs`) is mounted only when `NODE_ENV !== 'production'`.
 - Logs: morgan access logs (skipped in tests); server errors log name, message, method and path without secrets or request bodies.
 - Graceful shutdown on `SIGTERM` closes Socket.IO, the HTTP server and database connections.

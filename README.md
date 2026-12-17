@@ -78,7 +78,9 @@ Scenarios are seeded on first boot. To reload them later:
 docker compose exec backend npm run seed:scenarios
 ```
 
-Register a student at <http://localhost:3000/register> and start a drill. There are **no default accounts**.
+To try the app with no personal information, click **Try the free demo** on the login page. The server creates a fresh temporary guest student session (no name, email or password from you), limited to 10 sessions per 15 minutes per IP, and guests cannot author scenarios. Guest usernames look like `guest1a2b3c4d5e6f7a8b` and appear on the leaderboard as guest accounts.
+
+You can also register a normal student account at <http://localhost:3000/register>. There are **no default or shared accounts**.
 
 ## Manual setup
 
@@ -113,7 +115,7 @@ All responses use `{ success, message?, data?, errors? }`. Auth uses httpOnly co
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password` |
+| Auth | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/demo`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password` |
 | Users | `GET /api/users/profile`, `PUT /api/users/profile`, `GET /api/users` (instructor/admin) |
 | Scenarios | `GET /api/scenarios`, `GET /api/scenarios/:id`, `POST /api/scenarios` (instructor/admin), `PUT /api/scenarios/:id` (instructor/admin), `PATCH /api/scenarios/:id/publish` (instructor/admin), `DELETE /api/scenarios/:id` (admin) |
 | Incidents | `POST /api/incidents`, `GET /api/incidents`, `GET /api/incidents/:id`, `POST /api/incidents/:id/step` (server-graded), `POST /api/incidents/:id/hint` |
@@ -137,14 +139,14 @@ All responses use `{ success, message?, data?, errors? }`. Auth uses httpOnly co
 - **Account protection** — minimum 10 characters with upper/lower case and a number, common-password deny list, lockout for 15 minutes after 5 failed logins, generic login errors.
 - **Input & data access** — Joi validation on params, query and body with unknown fields stripped; ownership checks on every attempt read/write; role checks on authoring and instructor endpoints.
 - **Headers, limits and sockets** — helmet (CSP in production), strict CORS allowlist with credentials, 100 KB body limit, global and auth rate limits, Socket.IO handshake authenticated with the access cookie and limited to the leaderboard room.
-- **Secret hygiene** — no seeded accounts, no demo credentials in the UI, startup refuses a missing/short `JWT_SECRET`, `.env` files are git-ignored.
+- **Secret hygiene** — no seeded accounts and no shared demo passwords; the free guest demo creates a throw-away student session without personal data, startup refuses a missing/short `JWT_SECRET`, `.env` files are git-ignored.
 
 Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Tests and verification
 
 ```bash
-# Backend: 42 tests across 6 suites (unit + API contract tests with supertest; no database needed)
+# Backend: 43 tests across 6 suites (unit + API contract tests with supertest; no database needed)
 cd backend
 npm test
 
@@ -175,7 +177,7 @@ backend/
   database/init.sql          Idempotent PostgreSQL schema (v2)
   database/mongo-init.js     Three v2 scenarios with evidence, actions and answer keys
   scripts/                   migrate.js, seed-users.js, seed-scenarios.js
-  test/                      6 node:test suites (42 tests)
+  test/                      6 node:test suites (43 tests)
 frontend/src/
   services/api.js            Axios with cookies, CSRF header, single-flight token refresh
   services/socket.js         Authenticated Socket.IO client

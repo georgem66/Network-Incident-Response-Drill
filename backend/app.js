@@ -66,6 +66,7 @@ function createApp() {
   const authLimiter = jsonRateLimit('Too many authentication attempts, please try again later.', 20);
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/register', authLimiter);
+  app.use('/api/auth/demo', jsonRateLimit('Too many demo sessions from this IP, please try again later.', 10));
   app.use('/api/auth/refresh', authLimiter);
 
   app.use('/api/auth', authRoutes);

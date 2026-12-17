@@ -36,7 +36,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/csrf', '/auth/logout', '/auth/change-password'];
+const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/demo', '/auth/refresh', '/auth/csrf', '/auth/logout', '/auth/change-password'];
 
 let refreshPromise = null;
 
@@ -83,6 +83,7 @@ export const authService = {
   csrf: () => api.get('/auth/csrf'),
   login: (credentials) => api.post('/auth/login', credentials),
   register: (userData) => api.post('/auth/register', userData),
+  startDemo: () => api.post('/auth/demo'),
   refresh: () => refreshSession(),
   logout: () => api.post('/auth/logout'),
   getCurrentUser: () => api.get('/auth/me'),

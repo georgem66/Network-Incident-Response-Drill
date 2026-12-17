@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-# Backend: 6 suites, 42 tests — no database or network needed
+# Backend: 6 suites, 43 tests — no database or network needed
 cd backend && npm test
 
 # Frontend: production build (ESLint warnings fail when CI=true)
@@ -52,7 +52,7 @@ node scripts/verify-deployment.mjs http://localhost:3001
 - Cookie attributes: `HttpOnly` on access/refresh, not on CSRF; paths `/` and `/api/auth`; `Secure` when `COOKIE_SECURE=true`; clearing uses `Max-Age=0`.
 - CSRF middleware: safe methods pass; missing/mismatched token → 403; evil Origin → 403; matching token + allowed Origin → 200.
 
-### `api.test.cjs` (13 tests)
+### `api.test.cjs` (14 tests)
 1. Unauthenticated API → 401; CSRF-less mutation → 403; wrong token → 403; bad Origin → 403.
 2. Register weak password → 400; strong password → 201; `role`/`isActive` injected in body ignored; cookies set; `/auth/me` works; duplicate → 409.
 3. Five failed logins set `lockedUntil`; correct password then returns 423.
@@ -89,7 +89,7 @@ node scripts/verify-deployment.mjs http://localhost:3001
 
 Then in a browser at <http://localhost:3000>:
 
-1. Register a student → dashboard loads, no demo credentials on the login page.
+1. Click **Try the free demo** on the login page → dashboard loads as a guest with no personal data entered. Register a student in a second browser → dashboard loads, no shared demo credentials exist.
 2. Open **SQL Injection Attack** → start drill → Evidence Locker shows 6 artifacts you can filter and expand.
 3. Select 2 of the 3 correct actions → submit → 11/16 with the missed action and debrief shown.
 4. Use a hint → score drops by 2 and only one hint text appears.

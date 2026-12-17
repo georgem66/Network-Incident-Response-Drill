@@ -250,6 +250,19 @@ function buildOpenApiSpec(port = process.env.PORT || 3001) {
           },
         },
       },
+
+      '/api/auth/demo': {
+        post: {
+          tags: ['Auth'],
+          summary: 'Start a guest demo session without personal data',
+          security: [],
+          parameters: [csrfHeader],
+          responses: {
+            201: json('Guest session cookies set (student role)', { type: 'object' }),
+            429: errorResponse('Too many demo sessions from this IP'),
+          },
+        },
+      },
       '/api/auth/login': {
         post: {
           tags: ['Auth'],

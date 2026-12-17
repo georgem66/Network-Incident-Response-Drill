@@ -24,6 +24,7 @@
 | `COOKIE_DOMAIN`, `COOKIE_SAME_SITE` | —, `lax` | Optional cookie scoping |
 | `CORS_ORIGIN` | `http://localhost:3000` | Comma-separated browser origins |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Rate-limit window (15 min) |
+| — | fixed | Guest demo: 10 new sessions per IP per window; auth endpoints: 20; global API: 300 |
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | `admin`, `admin@ir-drill.local`, generated | Used only by `npm run seed:users` |
 | `INSTRUCTOR_USERNAME`, `INSTRUCTOR_EMAIL`, `INSTRUCTOR_PASSWORD` | — | Optional second bootstrap account |
 

@@ -410,6 +410,33 @@ test('registers a student with a strong password and forces the student role', a
   assert.equal(duplicate.status, 409);
 });
 
+test('starts a guest demo session without personal information', async () => {
+  const agent = request.agent(app);
+  const csrf = await csrfFor(agent);
+
+  const noCsrf = await agent.post('/api/auth/demo');
+  assert.equal(noCsrf.status, 403);
+
+  const started = await postWithCsrf(agent, csrf, '/api/auth/demo', {});
+  assert.equal(started.status, 201);
+  assert.equal(started.body.data.demo, true);
+  assert.equal(started.body.data.user.role, 'student');
+  assert.equal(started.body.data.user.firstName, 'Guest');
+  assert.match(started.body.data.user.username, /^guest[a-f0-9]{16}$/);
+  assert.match(started.body.data.user.email, /^guest[a-f0-9]{16}@demo\.local$/);
+  assert.equal(started.body.data.user.passwordHash, undefined);
+
+  const me = await agent.get('/api/auth/me');
+  assert.equal(me.status, 200);
+  assert.equal(me.body.data.user.id, started.body.data.user.id);
+
+  const scenarios = await agent.get('/api/scenarios');
+  assert.equal(scenarios.status, 200);
+
+  const authoring = await postWithCsrf(agent, started.body.data.csrfToken, '/api/scenarios', { title: 'not allowed' });
+  assert.equal(authoring.status, 403);
+});
+
 test('locks an account after five failed logins', async () => {
   seedUser({ username: 'lockme', password: 'CorrectHorse9!' });
   const agent = request.agent(app);

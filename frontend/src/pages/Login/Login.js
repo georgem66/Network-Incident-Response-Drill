@@ -24,7 +24,7 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 const Login = () => {
-  const { login, busy, error } = useAuth();
+  const { login, startDemo, busy, error } = useAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const {
@@ -39,6 +39,15 @@ const Login = () => {
       navigate('/dashboard');
     } catch (error) {
       toast.error(error.message || 'Login failed');
+    }
+  };
+  const onDemo = async () => {
+    try {
+      await startDemo();
+      toast.success('Guest demo started');
+      navigate('/dashboard');
+    } catch (error) {
+      toast.error(error.message || 'Could not start the demo');
     }
   };
   const togglePasswordVisibility = () => {
@@ -183,6 +192,27 @@ const Login = () => {
               'Sign In'
             )}
           </Button>
+          <Button
+            type="button"
+            fullWidth
+            variant="outlined"
+            size="large"
+            onClick={onDemo}
+            disabled={busy}
+            sx={{
+              mb: 1,
+              height: 48,
+              borderRadius: 2,
+              textTransform: 'none',
+              fontSize: '1rem',
+              fontWeight: 500,
+            }}
+          >
+            Try the free demo
+          </Button>
+          <Typography variant="caption" display="block" textAlign="center" color="text.secondary">
+            No account, no email, no personal information needed.
+          </Typography>
           <Divider sx={{ my: 2 }}>
             <Typography variant="body2" color="text.secondary">
               New to the platform?

@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const Joi = require('joi');
 const { Op } = require('sequelize');
@@ -122,6 +123,30 @@ router.post(
     }
   }
 );
+
+// POST /api/auth/demo — starts a temporary student session without personal data.
+// Guests are rate-limited, can use every drill feature and cannot author scenarios.
+router.post('/demo', async (req, res, next) => {
+  try {
+    const suffix = crypto.randomBytes(8).toString('hex');
+    const username = `guest${suffix}`;
+    const user = await User.create({
+      username,
+      email: `${username}@demo.local`,
+      passwordHash: `${crypto.randomBytes(24).toString('hex')}Aa1!`,
+      firstName: 'Guest',
+      role: 'student',
+    });
+    const csrfToken = await startSession(user, res);
+    return res.status(201).json({
+      success: true,
+      message: 'Guest demo session started',
+      data: { user: toJSONSafe(user), csrfToken, demo: true },
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // POST /api/auth/login
 router.post(
