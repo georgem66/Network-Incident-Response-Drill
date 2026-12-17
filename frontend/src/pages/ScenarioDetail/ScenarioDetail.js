@@ -34,25 +34,18 @@ const getResponseSteps = (scenario) => {
   const steps = scenario?.responseSteps || {};
   return STEP_ORDER
     .map((key) => {
-      const value = steps[key === 'lessons_learned' ? 'lessonsLearned' : key] || steps[key];
+      const value = steps[key];
       if (!value) return null;
       return {
         key,
         title: STEP_LABELS[key],
-        tasks: value.tasks || [],
-        hints: value.hints || [],
+        objective: value.objective || '',
+        actionCount: (value.actions || []).length,
+        hintCount: value.hintCount || 0,
       };
     })
     .filter(Boolean);
 };
-
-const IOC_GROUPS = [
-  ['ipAddresses', 'IP addresses'],
-  ['domains', 'Domains'],
-  ['fileHashes', 'File hashes'],
-  ['suspiciousQueries', 'Suspicious queries'],
-  ['userAgents', 'User agents'],
-];
 
 const ScenarioDetail = () => {
   const { scenarioId } = useParams();
@@ -130,7 +123,6 @@ const ScenarioDetail = () => {
   }
 
   const attackVector = scenario.attackVector || {};
-  const iocs = scenario.indicatorsOfCompromise || {};
   const responseSteps = getResponseSteps(scenario);
 
   return (
@@ -218,46 +210,50 @@ const ScenarioDetail = () => {
             <CardContent>
               <Typography variant="h6" gutterBottom>
                 <Warning sx={{ mr: 1, verticalAlign: 'middle' }} />
-                Attack Information
+                Evidence and Debrief
               </Typography>
-              {attackVector.type ? (
-                <List dense>
-                  <ListItem>
-                    <ListItemText primary="Attack type" secondary={attackVector.type} />
-                  </ListItem>
-                  <ListItem>
-                    <ListItemText primary="Target" secondary={attackVector.target || '—'} />
-                  </ListItem>
-                  <ListItem>
-                    <ListItemText primary="Method" secondary={attackVector.method || '—'} />
-                  </ListItem>
-                </List>
-              ) : (
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  No attack vector details are recorded for this scenario.
-                </Typography>
-              )}
-              <Typography variant="subtitle2" color="primary" gutterBottom sx={{ mt: 2 }}>
-                Indicators of Compromise
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                During the drill you get an Evidence Locker with collected alerts, logs, packet captures and endpoint detections.
               </Typography>
-              {IOC_GROUPS.some(([key]) => iocs[key]?.length) ? (
-                <List dense>
-                  {IOC_GROUPS.filter(([key]) => iocs[key]?.length).map(([key, label]) => (
-                    <ListItem key={key} alignItems="flex-start">
-                      <ListItemText
-                        primary={label}
-                        secondary={iocs[key].join(', ')}
-                        primaryTypographyProps={{ variant: 'body2', fontWeight: 500 }}
-                        secondaryTypographyProps={{ variant: 'body2', sx: { wordBreak: 'break-word' } }}
-                      />
+              <List dense>
+                {attackVector.type && (
+                  <>
+                    <ListItem>
+                      <ListItemText primary="Attack type" secondary={attackVector.type} />
                     </ListItem>
-                  ))}
-                </List>
-              ) : (
-                <Typography variant="body2" color="text.secondary">
-                  No indicators are recorded for this scenario.
-                </Typography>
-              )}
+                    <ListItem>
+                      <ListItemText primary="Target" secondary={attackVector.target || '—'} />
+                    </ListItem>
+                    <ListItem>
+                      <ListItemText primary="Method" secondary={attackVector.method || '—'} />
+                    </ListItem>
+                  </>
+                )}
+                <ListItem>
+                  <ListItemText
+                    primary="Evidence artifacts"
+                    secondary={`${scenario.evidence?.length || 0} artifacts available inside the drill`}
+                  />
+                </ListItem>
+                <ListItem>
+                  <ListItemText
+                    primary="Indicators of compromise"
+                    secondary="Revealed in the debrief after you complete the drill"
+                  />
+                </ListItem>
+                <ListItem>
+                  <ListItemText
+                    primary="Scoring"
+                    secondary={`${scenario.scoringCriteria?.stepPoints ?? 16} points per phase, ${scenario.scoringCriteria?.penaltyPerHint ?? 2} points per hint, up to +${scenario.scoringCriteria?.speedBonus ?? 0} speed bonus`}
+                  />
+                </ListItem>
+                <ListItem>
+                  <ListItemText
+                    primary="Grading"
+                    secondary="Answers are graded on the server. Each phase gives points for correct actions and deducts for wrong picks."
+                  />
+                </ListItem>
+              </List>
             </CardContent>
           </Card>
         </Grid>
@@ -284,21 +280,11 @@ const ScenarioDetail = () => {
                       </StepLabel>
                       <StepContent>
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                          {step.tasks.length} tasks · {step.hints.length} hints available during the drill
+                          {step.objective}
                         </Typography>
-                        <List dense>
-                          {step.tasks.map((task, taskIndex) => (
-                            <ListItem key={taskIndex} sx={{ py: 0 }}>
-                              <ListItemIcon sx={{ minWidth: 28 }}>
-                                <CheckCircle sx={{ fontSize: 16 }} color="disabled" />
-                              </ListItemIcon>
-                              <ListItemText
-                                primary={task}
-                                primaryTypographyProps={{ variant: 'body2' }}
-                              />
-                            </ListItem>
-                          ))}
-                        </List>
+                        <Typography variant="caption" color="text.secondary">
+                          {step.actionCount} decision options · {step.hintCount} hints available during the drill
+                        </Typography>
                       </StepContent>
                     </Step>
                   ))}
@@ -329,15 +315,15 @@ const ScenarioDetail = () => {
           <List dense>
             <ListItem>
               <ListItemIcon><CheckCircle color="primary" fontSize="small" /></ListItemIcon>
-              <ListItemText primary="Work through the incident response steps in order" />
+              <ListItemText primary="Inspect alerts, logs, packet captures and endpoint detections in the Evidence Locker" />
             </ListItem>
             <ListItem>
               <ListItemIcon><CheckCircle color="primary" fontSize="small" /></ListItemIcon>
-              <ListItemText primary="Complete each step's tasks before moving on" />
+              <ListItemText primary="Select the response actions that apply to each phase; the server grades your answers" />
             </ListItem>
             <ListItem>
               <ListItemIcon><CheckCircle color="primary" fontSize="small" /></ListItemIcon>
-              <ListItemText primary="Use hints if you get stuck (each hint costs points)" />
+              <ListItemText primary="Use hints if you get stuck (each hint costs points) and finish in time for a speed bonus" />
             </ListItem>
           </List>
         </DialogContent>

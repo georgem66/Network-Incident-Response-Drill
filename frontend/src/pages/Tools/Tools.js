@@ -210,6 +210,9 @@ const Tools = () => {
 
   return (
     <Box>
+      <Alert severity="info" sx={{ mb: 3 }}>
+        Sample reference data for practice. Scenario-specific evidence is inside each drill's Evidence Locker.
+      </Alert>
       <Paper sx={{ p: 3, mb: 3 }}>
         <Typography variant="h4" gutterBottom>
           Security Tools Integration

@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 
@@ -9,6 +9,7 @@ RUN apk add --no-cache --virtual .build-deps python3 make g++ \
 
 COPY package*.json ./
 RUN npm ci --omit=dev \
+    && npm cache clean --force \
     && apk del .build-deps
 
 COPY --chown=backend:nodejs . .

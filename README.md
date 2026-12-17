@@ -1,179 +1,200 @@
-# Network Incident Response Drill Platform
+# IR Drill Range — Network Incident Response Drill Platform
 
-A full-stack training app for practising network incident response. Students work through seeded scenarios (SQL injection, spear phishing, brute force) one response step at a time, use hints at a score penalty, inspect sample IDS/packet/log data, and track their results on a leaderboard.
+[![CI](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/ci.yml/badge.svg)](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/ci.yml)
+[![Security](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/security.yml/badge.svg)](https://github.com/georgem66/Network-Incident-Response-Drill/actions/workflows/security.yml)
 
-- **Frontend:** React 18 (Create React App 5), Material UI 5, React Router 6, axios, react-hook-form, date-fns
-- **Backend:** Node.js, Express 4, JWT auth (`jsonwebtoken` + `bcrypt`), Sequelize 6 on PostgreSQL (users, attempts), Mongoose 7 on MongoDB (scenarios), Joi validation, helmet, express-rate-limit, socket.io server
+An evidence-driven, server-graded incident response training platform. Students investigate realistic security incidents (SQL injection, phishing with ransomware, SSH brute force), inspect collected evidence, choose response actions phase by phase, and get server-graded feedback with a debrief and explanations.
 
-## What works
+**Why it is different from a quiz app:** the browser never sees the answer key. The client submits only the action IDs it selected; the server grades each phase against hidden answer keys and recomputes the score from stored data.
 
-- Register / login / session restore (`/api/auth/*`) with JWT bearer tokens.
-- Scenario catalogue with severity, difficulty and category filters; scenario detail with learning objectives, attack vector, IOCs and response steps.
-- Start or resume an incident attempt, complete the five steps in order (`identification` → `containment` → `eradication` → `recovery` → `lessons_learned`), reveal hints (score penalty), and finish with a recorded score and elapsed time.
-- Tools page backed by sample Suricata alerts, Wireshark packet captures and syslog entries, with filters, JSON export and 15s auto-refresh on syslog.
-- Leaderboard of completed attempts with scenario filter; profile page showing account details and completed drills with an overall stats card.
-- Backend tests (`node --test`) and a GitHub Actions CI workflow (backend tests + frontend production build).
+## How a drill works
 
-## Repository layout
+1. **Pick a scenario** — briefing, learning objectives, timeline, affected hosts and the five response phases.
+2. **Start the clock** — the server creates an attempt (max score from the scenario's scoring config, default **100**).
+3. **Investigate** — the Evidence Locker shows the scenario's IDS alerts, syslog, packet captures, email headers and EDR detections.
+4. **Decide** — for each phase (`identification → containment → eradication → recovery → lessons_learned`), select every action that applies from 5–6 options.
+5. **Get graded on the server**
+   - `ratio = clamp((correctSelected − 0.5 × wrongSelected) / totalCorrect, 0, 1)`
+   - `earned = round(stepPoints × ratio)` (default `stepPoints = 16`)
+   - Example: 2 of 3 correct, no wrong picks → `round(16 × 2/3) = 11`
+   - Reference answer + explanation are revealed for that phase only, then the next phase unlocks.
+6. **Hints cost points** — each hint is revealed one at a time through the attempt endpoint (default penalty **2**). Full hints are never sent to the browser.
+7. **Finish** — completing `lessons_learned` records elapsed time and adds a speed bonus (default **20**): full bonus at or under the estimated time, half up to 1.5× the estimate, otherwise 0.
+8. **Final score** is recomputed from stored step results, hint count and speed bonus:
+   `score = clamp(sum(stepEarned) − hintsUsed × penaltyPerHint + speedBonus, 0, maxScore)`
+   Worked example: 45-minute scenario finished in 30 min, phases `14+16+12+16+14 = 72`, 1 hint (`−2`), full speed bonus (`+20`) → **90/100**.
+9. **Review** — completed attempts show every selection, missed actions, correct answers, explanations and the scenario's indicators of compromise.
+10. **Leaderboard** — ranked by score then time, with live updates over authenticated Socket.IO.
+11. **Instructor console** — instructors/admins see all attempts and can publish or unpublish scenarios; full scenario authoring is available through the API.
 
+## Architecture
+
+```text
+┌────────────────────────┐        cookies + CSRF + Socket.IO        ┌──────────────────────────┐
+│ React 18 + MUI (CRA)   │ ───────────────────────────────────────▶ │ Express API (Node 20)    │
+│ Evidence Locker · Drill│ ◀─────────────────────────────────────── │ Cookie auth · Grading     │
+│ Leaderboard (live)     │          JSON, sanitized data            │ RBAC · Joi validation    │
+└────────────────────────┘                                          └────────────┬─────────────┘
+                                                                               │
+                                    ┌──────────────────────────────────────────┴──────────────┐
+                                    ▼                                                         ▼
+                         PostgreSQL (Sequelize)                                MongoDB (Mongoose)
+                 users · refresh tokens · attempts                         scenarios + answer keys
+                 (scores, step_results, hint_usage)                        (evidence, actions, hints)
 ```
-backend/                 Express API
-  config/                Sequelize (PostgreSQL) and Mongoose (MongoDB) connections
-  database/init.sql      PostgreSQL schema + demo users (admin / instructor)
-  database/mongo-init.js MongoDB scenario seed (matches models/Scenario.js)
-  middleware/            JWT auth, role guard, error handler
-  models/                User, Scenario, ScenarioAttempt
-  routes/                auth, users, scenarios, incidents, tools, scores
-  sockets/socketHandler.js  Socket.io server handler (no frontend client uses it yet)
-  test/                  Node test runner suites (wiring + seed contract)
-frontend/                React SPA (CRA)
-docker-compose.yml       Postgres, MongoDB, backend, nginx-served frontend, optional lab fixtures
-docker/                  Optional network-sim / Suricata lab containers (not wired to the API)
-```
 
-## Quick start with Docker Compose
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 18, Material UI 5, React Router 6, react-hook-form, socket.io-client, CRA 5 |
+| Backend | Node.js 20, Express 4, Sequelize 6 (PostgreSQL 15+), Mongoose 7 (MongoDB 6), Socket.IO 4, Joi, helmet, express-rate-limit, bcrypt |
+| Security | httpOnly access + refresh cookies, CSRF double-submit, refresh-token rotation with reuse detection, account lockout, server-side grading, answer sanitization |
+| Infra | Docker Compose (PostgreSQL, MongoDB, API, nginx-served frontend), GitHub Actions CI + security workflow |
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/TESTING.md](docs/TESTING.md)
+
+## Quick start (Docker Compose)
 
 Requires Docker Engine 20+ and Compose v2.
 
 ```bash
 cp .env.example .env
-# edit .env: set POSTGRES_PASSWORD and JWT_SECRET (e.g. openssl rand -hex 32)
-docker compose up --build
+# Edit .env: set POSTGRES_PASSWORD and a JWT_SECRET of at least 32 characters (openssl rand -hex 32)
+
+docker compose up -d --build
 ```
 
-- Web app: http://localhost:3000 (nginx serves the production build with SPA fallback; `REACT_APP_API_URL` is baked in at build time via the `frontend` build arg).
-- API: http://localhost:3001 — health check at `/health`, Swagger UI at `/api-docs` when `NODE_ENV` is not `production`.
-- Postgres runs `backend/database/init.sql` on first boot and MongoDB runs `backend/database/mongo-init.js` on first boot. Compose waits for both healthchecks before starting the backend.
-- The `network-sim` and `suricata` services are optional Linux-only lab fixtures (Suricata uses `network_mode: host`). They are not integrated with the API. To start only the web stack:
+- Web app: <http://localhost:3000>
+- API: <http://localhost:3001> (health: `/health`, Swagger UI: `/api-docs`)
+
+Create the first admin account (a random strong password is printed once if you do not set one):
 
 ```bash
-docker compose up --build postgres mongodb backend frontend
+docker compose exec backend sh -lc "ADMIN_PASSWORD='ChooseAStrong9Pass!' npm run seed:users"
 ```
 
-### Demo accounts
-
-`backend/database/init.sql` seeds two accounts, both with password `admin123`:
-
-| Username     | Role       |
-|--------------|------------|
-| `admin`      | `admin`    |
-| `instructor` | `instructor` |
-
-The login page displays these demo credentials. Change or remove the seeded accounts and the credential hint before exposing the app anywhere.
-
-## Manual setup (without Docker)
-
-Prerequisites: Node.js 18+ (CI uses Node 20), PostgreSQL 12+, MongoDB 4.4+.
-
-1. **PostgreSQL:**
-
-   ```bash
-   createdb incident_response
-   psql -d incident_response -f backend/database/init.sql
-   ```
-
-2. **MongoDB:**
-
-   ```bash
-   mongosh backend/database/mongo-init.js
-   ```
-
-3. **Backend:**
-
-   ```bash
-   cd backend
-   cp .env.example .env   # set DB_* / MONGO_URI, and a real JWT_SECRET (required)
-   npm ci
-   npm start              # http://localhost:3001
-   ```
-
-   On startup the server authenticates to PostgreSQL, calls `sequelize.sync()` (creates tables only if missing — it does not alter existing tables), connects to MongoDB, and refuses to start if `JWT_SECRET` is unset.
-
-4. **Frontend:**
-
-   ```bash
-   cd frontend
-   cp .env.example .env   # REACT_APP_API_URL=http://localhost:3001
-   npm ci
-   npm start              # http://localhost:3000
-   ```
-
-## Environment variables
-
-### Backend (`backend/.env.example`)
-
-| Variable | Default | Notes |
-|---|---|---|
-| `NODE_ENV` | `development` | `production` disables Swagger UI |
-| `PORT` | `3001` | API port |
-| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | PostgreSQL |
-| `DB_NAME` | `incident_response` | PostgreSQL database |
-| `DB_USER` / `DB_PASS` | `postgres` / `postgres` | PostgreSQL credentials |
-| `MONGO_URI` | `mongodb://localhost:27017/incidents` | MongoDB connection string |
-| `JWT_SECRET` | — | **Required**; server exits if unset |
-| `JWT_EXPIRES_IN` | `24h` | Token lifetime |
-| `CORS_ORIGIN` | `http://localhost:3000` | Comma-separated allowlist of browser origins |
-| `RATE_LIMIT_WINDOW_MS` | `900000` | Rate-limit window (15 min) |
-| `RATE_LIMIT_MAX_REQUESTS` | `100` | Max requests per IP per window |
-
-### Frontend (`frontend/.env.example`)
-
-| Variable | Default | Notes |
-|---|---|---|
-| `REACT_APP_API_URL` | `http://localhost:3001` | Backend origin (no `/api` suffix); inlined at build time |
-
-### Docker Compose (root `.env.example`)
-
-`POSTGRES_PASSWORD` and `JWT_SECRET` are required. `CORS_ORIGIN`, `REACT_APP_API_URL`, `JWT_EXPIRES_IN` and `NODE_ENV` are optional overrides.
-
-## API
-
-All endpoints return `{ success, message?, data? }`. Except for `/health`, `/api/auth/register` and `/api/auth/login`, `/api/*` requires `Authorization: Bearer <token>`.
-
-| Method & path | Auth | Description |
-|---|---|---|
-| `GET /health` | public | Liveness, uptime, environment |
-| `POST /api/auth/register` | public | Create a `student` account, returns `{ user, token }` |
-| `POST /api/auth/login` | public | Returns `{ user, token }` |
-| `GET /api/auth/me` | bearer | Current user from token |
-| `GET /api/users/profile` | bearer | Same user record |
-| `GET /api/users` | `admin` / `instructor` | List users |
-| `GET /api/scenarios?severity=&difficulty=&category=` | bearer | List scenarios from MongoDB |
-| `GET /api/scenarios/:id` | bearer | Scenario detail |
-| `GET /api/scenarios/:id/hints?step=` | bearer | Hints for one response step |
-| `POST /api/incidents` | bearer | Start or resume (`status: active`) an attempt for `{ scenarioId }` |
-| `GET /api/incidents?status=` | bearer | Current user's attempts |
-| `GET /api/incidents/:id` | bearer | Attempt plus its scenario |
-| `PUT /api/incidents/:id/step` | bearer | Complete the current step `{ step, score }`; completing `lessons_learned` closes the attempt and records `timeTaken` |
-| `POST /api/incidents/:id/hint` | bearer | Increment `hintsUsed`, deduct scenario hint penalty from score, return `{ attempt, penalty }` |
-| `GET /api/tools/suricata` | bearer | Sample IDS alerts |
-| `GET /api/tools/wireshark` | bearer | Sample packet capture records |
-| `GET /api/tools/syslog?level=` | bearer | Sample syslog entries (optional level filter) |
-| `GET /api/scores/leaderboard?scenario=&limit=` | bearer | Completed attempts ranked by score, then fastest time |
-| `GET /api/scores/user` | bearer | Current user's completed attempts and aggregate stats |
-
-## Tests and CI
+Scenarios are seeded on first boot. To reload them later:
 
 ```bash
-# Backend (Node 18+ built-in test runner, no database needed)
-cd backend && npm test
-
-# Frontend production build (warnings fail the build when CI=true)
-cd frontend && CI=true npm run build
+docker compose exec backend npm run seed:scenarios
 ```
 
-`backend/test/` covers server wiring (auth middleware mounted before the five protected routers, MongoDB connect ordering, startup refusal without `JWT_SECRET`), the MongoDB seed matching the Mongoose schema, and the `ScenarioAttempt` → `User` association used by the leaderboard. `.github/workflows/ci.yml` runs these on Node 20 plus the frontend build.
+Register a student at <http://localhost:3000/register> and start a drill. There are **no default accounts**.
 
-## Notes and limitations
+## Manual setup
 
-- Tool data (`/api/tools/*`) and the lab containers under `docker/` are sample/fixture data for training UI; the API does not tail live IDS, packet or syslog feeds.
-- `socket.io` is initialised on the server with connection/room handlers, but no current frontend page connects to it.
-- Step scores are submitted by the client (`0–100` validated server-side per step; the UI sends 20 per step); the backend does not grade answer correctness.
-- `sequelize.sync()` runs without `alter`; schema changes on an existing database need a manual migration. Existing tables created from `init.sql` must match the models.
-- There are no API endpoints for editing a profile/password, authoring scenarios, or admin reporting; the profile page is read-only and scenario data comes from the seed.
-- Rate limiting is in-memory per backend process; tokens are stored in `localStorage`; there is no refresh-token rotation.
-- Seeded demo users use the known password `admin123`; replace them before any shared deployment.
-- Docker images are provided, but container builds and the Compose stack are not exercised by CI; CI covers the backend tests and the frontend production build only.
+Prerequisites: Node.js 20+, PostgreSQL 14+, MongoDB 6+.
+
+```bash
+# 1. PostgreSQL schema (idempotent; creates/updates tables and refresh_tokens)
+cd backend
+cp .env.example .env     # set DB_*, MONGO_URI, JWT_SECRET (openssl rand -hex 32), CORS_ORIGIN
+npm ci
+npm run db:migrate
+
+# 2. MongoDB scenarios (or run database/mongo-init.js with mongosh against a fresh DB)
+npm run seed:scenarios
+
+# 3. Optional admin/instructor accounts
+ADMIN_PASSWORD='ChooseAStrong9Pass!' npm run seed:users
+
+# 4. API
+npm run dev              # http://localhost:3001
+
+# 5. Frontend (new terminal)
+cd ../frontend
+cp .env.example .env     # REACT_APP_API_URL=http://localhost:3001
+npm ci
+npm start                # http://localhost:3000
+```
+
+## API overview
+
+All responses use `{ success, message?, data?, errors? }`. Auth uses httpOnly cookies set at login; every non-GET request needs `X-CSRF-Token` equal to the `ir_csrf` cookie. Full request/response schemas are in Swagger at `/api-docs` (non-production only).
+
+| Area | Endpoints |
+| --- | --- |
+| Auth | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password` |
+| Users | `GET /api/users/profile`, `PUT /api/users/profile`, `GET /api/users` (instructor/admin) |
+| Scenarios | `GET /api/scenarios`, `GET /api/scenarios/:id`, `POST /api/scenarios` (instructor/admin), `PUT /api/scenarios/:id` (instructor/admin), `PATCH /api/scenarios/:id/publish` (instructor/admin), `DELETE /api/scenarios/:id` (admin) |
+| Incidents | `POST /api/incidents`, `GET /api/incidents`, `GET /api/incidents/:id`, `POST /api/incidents/:id/step` (server-graded), `POST /api/incidents/:id/hint` |
+| Scores | `GET /api/scores/leaderboard`, `GET /api/scores/user`, `GET /api/scores/attempts` (instructor/admin) |
+| Tools | `GET /api/tools/suricata`, `/wireshark`, `/syslog` (sample reference data) |
+
+### Authoring a scenario through the API
+
+1. `GET /api/auth/csrf` → save the `ir_csrf` cookie and token.
+2. Log in as an instructor/admin with `POST /api/auth/login` and header `X-CSRF-Token`.
+3. `POST /api/scenarios` with the scenario content (`title`, `description`, `severity`, `category`, `attackVector`, `evidence`, `responseSteps` keyed by `identification/containment/eradication/recovery/lessons_learned`, each with `objective`, `hints`, `actions`, `correctActionIds`, `explanation`).
+4. Publish or unpublish with `PATCH /api/scenarios/:id/publish`.
+5. The schema is documented in Swagger (`ScenarioContent`). The server rejects content where a correct action ID is not one of the options.
+
+## Security
+
+- **Server-side grading** — `POST /api/incidents/:id/step` accepts only `step` and `selectedActionIds`. Any client-supplied `score` is discarded.
+- **No answer leakage** — public scenario responses strip hints, `correctActionIds`, explanations and indicators of compromise. Hints are revealed one at a time through the attempt endpoint. The old `GET /api/scenarios/:id/hints` endpoint is removed.
+- **Session handling** — 15-minute access JWT in an httpOnly cookie; opaque 7-day refresh token stored as a SHA-256 hash in PostgreSQL, rotated on every refresh. Reuse of a rotated token revokes every session for that user. Passwords are hashed with bcrypt (cost 12).
+- **CSRF** — double-submit token (`ir_csrf` cookie + `X-CSRF-Token` header) and Origin allowlist on every mutation, including login and registration.
+- **Account protection** — minimum 10 characters with upper/lower case and a number, common-password deny list, lockout for 15 minutes after 5 failed logins, generic login errors.
+- **Input & data access** — Joi validation on params, query and body with unknown fields stripped; ownership checks on every attempt read/write; role checks on authoring and instructor endpoints.
+- **Headers, limits and sockets** — helmet (CSP in production), strict CORS allowlist with credentials, 100 KB body limit, global and auth rate limits, Socket.IO handshake authenticated with the access cookie and limited to the leaderboard room.
+- **Secret hygiene** — no seeded accounts, no demo credentials in the UI, startup refuses a missing/short `JWT_SECRET`, `.env` files are git-ignored.
+
+Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
+
+## Tests and verification
+
+```bash
+# Backend: 42 tests across 6 suites (unit + API contract tests with supertest; no database needed)
+cd backend
+npm test
+
+# Frontend production build (warnings fail when CI=true)
+cd frontend
+CI=true npm run build
+
+# Post-deployment smoke test against a running API
+node scripts/verify-deployment.mjs http://localhost:3001
+```
+
+Backend coverage includes grading rules (partial credit, wrong-answer penalty, speed bonus, score clamping), scenario sanitization, seed contract validation, password policy, JWT/cookie/CSRF handling, login lockout, refresh rotation and reuse detection, password change, IDOR protection, RBAC, authoring validation, leaderboard and tools. See [docs/TESTING.md](docs/TESTING.md).
+
+GitHub Actions runs CI (backend tests + frontend build) and a security workflow (npm audit + gitleaks). If Actions cannot start because of an account billing lock, run the commands above locally.
+
+## Project structure
+
+```text
+backend/
+  app.js                     Express app factory (helmet, CORS, CSRF, rate limits, routes, docs)
+  server.js                  Startup: config checks, PostgreSQL sync, MongoDB, Socket.IO, listen
+  config/                    database (Sequelize), mongodb (Mongoose), security, openapi spec
+  middleware/                auth (cookie JWT), csrf, validate (Joi), errorHandler
+  models/                    User, RefreshToken, ScenarioAttempt (PostgreSQL), Scenario (MongoDB)
+  services/                  grading, scenarios (sanitizer/validator), password, tokens
+  routes/                    auth, users, scenarios, incidents, scores, tools
+  sockets/socketHandler.js   Authenticated Socket.IO, leaderboard room
+  database/init.sql          Idempotent PostgreSQL schema (v2)
+  database/mongo-init.js     Three v2 scenarios with evidence, actions and answer keys
+  scripts/                   migrate.js, seed-users.js, seed-scenarios.js
+  test/                      6 node:test suites (42 tests)
+frontend/src/
+  services/api.js            Axios with cookies, CSRF header, single-flight token refresh
+  services/socket.js         Authenticated Socket.IO client
+  contexts/AuthContext.js    Session bootstrap via /auth/me (no tokens in localStorage)
+  components/EvidenceLocker/ Evidence artifact viewer (filters, expandable artifacts)
+  pages/                     Login, Register, Dashboard, Scenarios, ScenarioDetail,
+                             IncidentResponse (graded drill), Tools, Leaderboard, Profile, Instructor
+scripts/verify-deployment.mjs Post-deployment smoke test
+docs/                        ARCHITECTURE, SECURITY, TESTING, DEPLOYMENT, plans/V2_MASTER_PLAN.md
+.github/                     CI + Security workflows, issue and PR templates
+```
+
+## Limitations
+
+- Scenario authoring is API-only; the UI exposes publish/unpublish and the all-attempts view for instructors.
+- The Tools page uses sample reference data; scenario-specific evidence lives in each drill.
+- Rate limiting is in-memory per backend process (not shared across replicas).
+- Two data stores are used on purpose (PostgreSQL for identity/attempts, MongoDB for scenario content); schema changes are applied with `npm run db:migrate`.
+- Not production-hardened for untrusted internet exposure without HTTPS, a real reverse proxy, external rate-limit storage and monitoring. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## License
 

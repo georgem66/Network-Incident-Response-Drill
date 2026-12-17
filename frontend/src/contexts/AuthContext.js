@@ -1,133 +1,107 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import { authService } from '../services/api';
+import React, { createContext, useContext, useCallback, useEffect, useState } from 'react';
+import { authService, ensureCsrfToken } from '../services/api';
+import { closeSocket } from '../services/socket';
+
 const AuthContext = createContext();
-const initialState = {
-  user: null,
-  token: localStorage.getItem('token'),
-  loading: true,
-  error: null,
-};
-const authReducer = (state, action) => {
-  switch (action.type) {
-    case 'SET_LOADING':
-      return { ...state, loading: action.payload };
-    case 'LOGIN_SUCCESS':
-      localStorage.setItem('token', action.payload.token);
-      return {
-        ...state,
-        user: action.payload.user,
-        token: action.payload.token,
-        loading: false,
-        error: null,
-      };
-    case 'LOGIN_FAILURE':
-      localStorage.removeItem('token');
-      return {
-        ...state,
-        user: null,
-        token: null,
-        loading: false,
-        error: action.payload,
-      };
-    case 'LOGOUT':
-      localStorage.removeItem('token');
-      return {
-        ...state,
-        user: null,
-        token: null,
-        loading: false,
-        error: null,
-      };
-    case 'SET_ERROR':
-      return { ...state, error: action.payload };
-    case 'CLEAR_ERROR':
-      return { ...state, error: null };
-    default:
-      return state;
-  }
-};
+
 export const AuthProvider = ({ children }) => {
-  const [state, dispatch] = useReducer(authReducer, initialState);
-  useEffect(() => {
-    // Read the persisted token directly so this effect runs only on mount.
-    const storedToken = localStorage.getItem('token');
-    const initializeAuth = async () => {
-      if (storedToken) {
-        try {
-          const response = await authService.getCurrentUser();
-          dispatch({
-            type: 'LOGIN_SUCCESS',
-            payload: {
-              user: response.data.data.user,
-              token: storedToken,
-            },
-          });
-        } catch (error) {
-          console.error('Token validation failed:', error);
-          dispatch({ type: 'LOGOUT' });
-        }
-      } else {
-        dispatch({ type: 'SET_LOADING', payload: false });
-      }
-    };
-    initializeAuth();
-  }, []);
-  const login = async (credentials) => {
-    dispatch({ type: 'SET_LOADING', payload: true });
-    dispatch({ type: 'CLEAR_ERROR' });
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const initializeAuth = useCallback(async () => {
     try {
+      await ensureCsrfToken();
+      const response = await authService.getCurrentUser();
+      setUser(response.data.data.user);
+    } catch (err) {
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
+  const login = async (credentials) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await ensureCsrfToken();
       const response = await authService.login(credentials);
-      // Backend envelope: { success, message, data: { user, token } }
       const payload = response.data.data;
-      dispatch({
-        type: 'LOGIN_SUCCESS',
-        payload,
-      });
+      setUser(payload.user);
       return payload;
-    } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Login failed';
-      dispatch({
-        type: 'LOGIN_FAILURE',
-        payload: errorMessage,
-      });
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || 'Login failed';
+      setError(errorMessage);
       throw new Error(errorMessage);
+    } finally {
+      setBusy(false);
     }
   };
+
   const register = async (userData) => {
-    dispatch({ type: 'SET_LOADING', payload: true });
-    dispatch({ type: 'CLEAR_ERROR' });
+    setBusy(true);
+    setError(null);
     try {
+      await ensureCsrfToken();
       const response = await authService.register(userData);
       const payload = response.data.data;
-      dispatch({
-        type: 'LOGIN_SUCCESS',
-        payload,
-      });
+      setUser(payload.user);
       return payload;
-    } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Registration failed';
-      dispatch({
-        type: 'LOGIN_FAILURE',
-        payload: errorMessage,
-      });
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || 'Registration failed';
+      setError(errorMessage);
       throw new Error(errorMessage);
+    } finally {
+      setBusy(false);
     }
   };
-  const logout = () => {
-    dispatch({ type: 'LOGOUT' });
+
+  const logout = async () => {
+    try {
+      await ensureCsrfToken();
+      await authService.logout();
+    } catch (err) {
+      // Local state is cleared even if the network call fails.
+    } finally {
+      closeSocket();
+      setUser(null);
+      setError(null);
+    }
   };
-  const clearError = () => {
-    dispatch({ type: 'CLEAR_ERROR' });
-  };
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const response = await authService.getCurrentUser();
+      setUser(response.data.data.user);
+      return response.data.data.user;
+    } catch (err) {
+      return null;
+    }
+  }, []);
+
+  const clearError = useCallback(() => setError(null), []);
+
   const value = {
-    ...state,
+    user,
+    loading,
+    busy,
+    error,
     login,
     register,
     logout,
+    refreshUser,
     clearError,
   };
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {

@@ -24,7 +24,7 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 const Login = () => {
-  const { login, loading, error } = useAuth();
+  const { login, busy, error } = useAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const {
@@ -166,7 +166,7 @@ const Login = () => {
             fullWidth
             variant="contained"
             size="large"
-            disabled={loading}
+            disabled={busy}
             sx={{
               mt: 3,
               mb: 2,
@@ -177,7 +177,7 @@ const Login = () => {
               fontWeight: 500,
             }}
           >
-            {loading ? (
+            {busy ? (
               <CircularProgress size={24} color="inherit" />
             ) : (
               'Sign In'
@@ -205,14 +205,6 @@ const Login = () => {
             </Link>
           </Box>
         </form>
-        <Box sx={{ mt: 3, p: 2, bgcolor: 'grey.50', borderRadius: 2 }}>
-          <Typography variant="caption" color="text.secondary" align="center" display="block">
-            Demo Credentials:
-          </Typography>
-          <Typography variant="body2" color="text.secondary" align="center">
-            Username: <strong>admin</strong> | Password: <strong>admin123</strong>
-          </Typography>
-        </Box>
       </Paper>
     </Box>
   );

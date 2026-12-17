@@ -47,7 +47,7 @@ const Scenarios = () => {
         setFilteredScenarios(loaded);
       } catch (err) {
         console.error('Failed to fetch scenarios:', err);
-        setError(err.response?.data?.message || 'Failed to load scenarios. Make sure MongoDB is running and seeded.');
+        setError(err.response?.data?.message || 'Failed to load scenarios. Make sure the API and databases are running.');
       } finally {
         setLoading(false);
       }

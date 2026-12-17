@@ -26,7 +26,7 @@ import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 const Register = () => {
-  const { register: registerUser, loading, error } = useAuth();
+  const { register: registerUser, busy, error } = useAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const {
@@ -223,12 +223,18 @@ const Register = () => {
             {...register('password', {
               required: 'Password is required',
               minLength: {
-                value: 6,
-                message: 'Password must be at least 6 characters',
+                value: 10,
+                message: 'Password must be at least 10 characters',
+              },
+              validate: (value) => {
+                if (!/[a-z]/.test(value)) return 'Add at least one lowercase letter';
+                if (!/[A-Z]/.test(value)) return 'Add at least one uppercase letter';
+                if (!/[0-9]/.test(value)) return 'Add at least one number';
+                return true;
               },
             })}
             error={!!errors.password}
-            helperText={errors.password?.message}
+            helperText={errors.password?.message || 'At least 10 characters with upper, lower case and a number'}
           />
           <TextField
             fullWidth
@@ -256,7 +262,7 @@ const Register = () => {
             fullWidth
             variant="contained"
             size="large"
-            disabled={loading}
+            disabled={busy}
             sx={{
               mt: 3,
               mb: 2,
@@ -267,7 +273,7 @@ const Register = () => {
               fontWeight: 500,
             }}
           >
-            {loading ? (
+            {busy ? (
               <CircularProgress size={24} color="inherit" />
             ) : (
               'Create Account'

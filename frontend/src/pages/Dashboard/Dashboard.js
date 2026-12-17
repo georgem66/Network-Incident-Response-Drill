@@ -291,7 +291,7 @@ const Dashboard = () => {
             <CardContent>
               <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
                 <Warning sx={{ mr: 1 }} />
-                Recent Suricata Alerts
+                Recent Suricata Alerts (sample data)
               </Typography>
               {alerts.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">

@@ -12,6 +12,7 @@ import IncidentResponse from './pages/IncidentResponse/IncidentResponse';
 import Tools from './pages/Tools/Tools';
 import Leaderboard from './pages/Leaderboard/Leaderboard';
 import Profile from './pages/Profile/Profile';
+import Instructor from './pages/Instructor/Instructor';
 import LoadingScreen from './components/LoadingScreen/LoadingScreen';
 function App() {
   const { user, loading } = useAuth();
@@ -31,6 +32,7 @@ function App() {
             <Route path="/tools" element={<Tools />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/instructor" element={<Instructor />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Layout>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Avatar,
@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   FormControl,
   Grid,
@@ -31,6 +32,7 @@ import {
 } from '@mui/icons-material';
 import { formatDistanceToNow } from 'date-fns';
 import { scenarioService, scoresService } from '../../services/api';
+import { getSocket } from '../../services/socket';
 
 const formatTime = (totalSeconds) => {
   const safe = Math.max(0, Number(totalSeconds) || 0);
@@ -53,6 +55,7 @@ const Leaderboard = () => {
   const [scenarioFilter, setScenarioFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [liveConnected, setLiveConnected] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -82,19 +85,57 @@ const Leaderboard = () => {
     }
   }, [scenarioFilter]);
 
+  const loadRef = useRef(loadData);
+
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    loadRef.current = loadData;
+  }, [loadData]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    const handleConnect = () => {
+      setLiveConnected(true);
+      socket.emit('leaderboard:join');
+    };
+    const handleDisconnect = () => setLiveConnected(false);
+    const handleUpdate = () => loadRef.current();
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('leaderboard:updated', handleUpdate);
+    if (!socket.connected) {
+      socket.connect();
+    } else {
+      handleConnect();
+    }
+    return () => {
+      socket.emit('leaderboard:leave');
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('leaderboard:updated', handleUpdate);
+    };
+  }, []);
+
   return (
     <Box>
       <Paper sx={{ p: 3, mb: 3 }}>
-        <Typography variant="h4" gutterBottom>
-          <EmojiEvents sx={{ mr: 1, verticalAlign: 'middle' }} />
-          Leaderboard
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 1 }}>
+          <Typography variant="h4">
+            <EmojiEvents sx={{ mr: 1, verticalAlign: 'middle' }} />
+            Leaderboard
+          </Typography>
+          <Chip
+            label={liveConnected ? 'Live updates on' : 'Live updates offline'}
+            color={liveConnected ? 'success' : 'default'}
+            size="small"
+            variant="outlined"
+          />
+        </Box>
         <Typography variant="body1" color="text.secondary">
-          Top completed drills across all users, ranked by score (fastest completion breaks ties).
+          Top completed drills across all users, ranked by score (fastest completion breaks ties). New completions appear automatically.
         </Typography>
       </Paper>
 

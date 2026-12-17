@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
+
 const ScenarioAttempt = sequelize.define('ScenarioAttempt', {
   id: {
     type: DataTypes.UUID,
@@ -55,6 +56,24 @@ const ScenarioAttempt = sequelize.define('ScenarioAttempt', {
   timeTaken: {
     type: DataTypes.INTEGER, // in seconds
     field: 'time_taken'
+  },
+  speedBonus: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0,
+    field: 'speed_bonus'
+  },
+  stepResults: {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: [],
+    field: 'step_results'
+  },
+  hintUsage: {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: {},
+    field: 'hint_usage'
   }
 }, {
   tableName: 'scenario_attempts',

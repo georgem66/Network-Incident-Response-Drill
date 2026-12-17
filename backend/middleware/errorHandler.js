@@ -1,60 +1,56 @@
-const errorHandler = (error, req, res, next) => {
-  let message = error.message || 'Internal Server Error';
-  let statusCode = error.statusCode || 500;
+// Central error handler. Never leaks stack traces or internals to clients.
+
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) {
+    return next(error);
+  }
+  let statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+  let message = 'Internal server error';
   let errors = null;
+
   if (error.name === 'SequelizeValidationError') {
     statusCode = 400;
-    errors = error.errors.map(err => ({
-      field: err.path,
-      message: err.message
-    }));
     message = 'Validation error';
-  }
-  if (error.name === 'SequelizeUniqueConstraintError') {
+    errors = error.errors.map((item) => ({ field: item.path, message: item.message }));
+  } else if (error.name === 'SequelizeUniqueConstraintError') {
     statusCode = 409;
-    errors = error.errors.map(err => ({
-      field: err.path,
-      message: `${err.path} already exists`
-    }));
     message = 'Duplicate entry error';
-  }
-  if (error.name === 'SequelizeForeignKeyConstraintError') {
+    errors = error.errors.map((item) => ({ field: item.path, message: `${item.path} already exists` }));
+  } else if (error.name === 'SequelizeForeignKeyConstraintError') {
     statusCode = 400;
     message = 'Invalid reference';
-  }
-  if (error.name === 'ValidationError') {
+  } else if (error.name === 'ValidationError') {
     statusCode = 400;
-    errors = Object.values(error.errors).map(err => ({
-      field: err.path,
-      message: err.message
-    }));
     message = 'Validation error';
-  }
-  if (error.name === 'JsonWebTokenError') {
+  } else if (error.name === 'JsonWebTokenError') {
     statusCode = 401;
     message = 'Invalid token';
-  }
-  if (error.name === 'TokenExpiredError') {
+  } else if (error.name === 'TokenExpiredError') {
     statusCode = 401;
     message = 'Token expired';
-  }
-  if (error.code === 'LIMIT_FILE_SIZE') {
+  } else if (error.code === 'LIMIT_FILE_SIZE') {
     statusCode = 413;
     message = 'File too large';
+  } else if (statusCode >= 400 && statusCode < 500 && error.expose !== false) {
+    message = error.message || 'Bad request';
+  } else if (error.message && error.statusCode) {
+    message = error.message;
   }
-  console.error('Error:', {
-    message: error.message,
-    stack: error.stack,
-    url: req.url,
-    method: req.method,
-    ip: req.ip,
-    userAgent: req.get('User-Agent')
-  });
-  res.status(statusCode).json({
+
+  if (statusCode >= 500) {
+    console.error('Server error:', {
+      name: error.name,
+      message: error.message,
+      method: req.method,
+      path: req.originalUrl,
+    });
+  }
+
+  return res.status(statusCode).json({
     success: false,
     message,
-    errors,
-    ...(process.env.NODE_ENV === 'development' && { stack: error.stack })
+    ...(errors ? { errors } : {}),
   });
-};
+}
+
 module.exports = errorHandler;

@@ -5,8 +5,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 
-// Execute real server wiring, Express routers and authentication middleware.
-// Only infrastructure/startup side effects are replaced; no database or listener.
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = process.env.JWT_SECRET || '0123456789abcdef0123456789abcdef';
+
+// Execute server startup wiring in an isolated context with fake infrastructure.
 function loadServer({ env, authenticate, connectMongoDB }) {
   const filename = path.resolve(__dirname, '../server.js');
   const realRequire = createRequire(filename);
@@ -15,9 +17,12 @@ function loadServer({ env, authenticate, connectMongoDB }) {
     listen() { state.listeners++; },
     close() {},
   };
+  const fakeApp = () => {};
+  fakeApp.set = () => {};
   const overrides = {
+    './app': () => fakeApp,
     http: { createServer: () => fakeServer },
-    'socket.io': () => ({}),
+    'socket.io': () => ({ close() {} }),
     './sockets/socketHandler': () => {},
     './config/database': {
       authenticate() {
@@ -28,7 +33,7 @@ function loadServer({ env, authenticate, connectMongoDB }) {
       close() {},
     },
     './config/mongodb': {
-      mongoose: { connection: {} },
+      mongoose: { connection: { close() {} } },
       connectMongoDB: async () => {
         state.mongoAttempts++;
         return connectMongoDB ? connectMongoDB() : undefined;
@@ -56,13 +61,63 @@ function loadServer({ env, authenticate, connectMongoDB }) {
   return { app: module.exports, state };
 }
 
-test('server mounts the exported auth function before protected routers', async () => {
-  const { app, state } = loadServer({
-    env: { NODE_ENV: 'production', JWT_SECRET: 'test-secret' },
+test('server fails fast when JWT_SECRET is missing', async () => {
+  const { state } = loadServer({
+    env: { NODE_ENV: 'production' },
+    authenticate: async () => {},
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.connectionAttempts, 0);
+  assert.equal(state.mongoAttempts, 0);
+  assert.equal(state.listeners, 0);
+  assert.deepEqual(state.exits, [1]);
+  assert.match(state.errors.join('\n'), /JWT_SECRET/);
+});
+
+test('server rejects a short JWT_SECRET in production', async () => {
+  const { state } = loadServer({
+    env: { NODE_ENV: 'production', JWT_SECRET: 'too-short-secret' },
+    authenticate: async () => {},
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.listeners, 0);
+  assert.deepEqual(state.exits, [1]);
+  assert.match(state.errors.join('\n'), /at least 32 characters/);
+});
+
+test('server connects PostgreSQL then MongoDB and only then listens', async () => {
+  const { state } = loadServer({
+    env: { NODE_ENV: 'production', JWT_SECRET: '0123456789abcdef0123456789abcdef' },
     authenticate: () => new Promise(() => {}),
   });
-  assert.equal(typeof app, 'function');
-  const { authMiddleware } = createRequire(path.resolve(__dirname, '../server.js'))('./middleware/auth');
+  assert.equal(state.connectionAttempts, 1);
+  assert.equal(state.mongoAttempts, 0);
+  assert.equal(state.listeners, 0);
+
+  const second = loadServer({
+    env: { NODE_ENV: 'production', JWT_SECRET: '0123456789abcdef0123456789abcdef' },
+    authenticate: async () => {},
+    connectMongoDB: () => new Promise(() => {}),
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(second.state.connectionAttempts, 1);
+  assert.equal(second.state.mongoAttempts, 1);
+  assert.equal(second.state.listeners, 0);
+
+  const third = loadServer({
+    env: { NODE_ENV: 'production', JWT_SECRET: '0123456789abcdef0123456789abcdef' },
+    authenticate: async () => {},
+    connectMongoDB: async () => {},
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(third.state.listeners, 1);
+  assert.deepEqual(third.state.exits, []);
+});
+
+test('app mounts authMiddleware before each of the five protected routers', () => {
+  const createApp = require('../app');
+  const { authMiddleware } = require('../middleware/auth');
+  const app = createApp();
   const layers = app._router.stack;
   const protectedLayers = layers.filter((layer) => layer.handle === authMiddleware);
   assert.equal(protectedLayers.length, 5);
@@ -70,33 +125,10 @@ test('server mounts the exported auth function before protected routers', async 
     const next = layers[layers.indexOf(layer) + 1];
     assert.equal(next.name, 'router');
   }
-  assert.equal(state.connectionAttempts, 1);
-  assert.equal(state.mongoAttempts, 0);
-  assert.equal(state.listeners, 0);
-});
-
-test('server connects MongoDB before listening once PostgreSQL is ready', async () => {
-  const { state } = loadServer({
-    env: { NODE_ENV: 'production', JWT_SECRET: 'test-secret' },
-    authenticate: async () => {},
-    connectMongoDB: () => new Promise(() => {}),
-  });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(state.connectionAttempts, 1);
-  assert.equal(state.mongoAttempts, 1);
-  assert.equal(state.listeners, 0);
-  assert.deepEqual(state.exits, []);
-});
-
-test('server refuses to listen when JWT_SECRET is missing', async () => {
-  const { state } = loadServer({
-    env: { NODE_ENV: 'production' },
-    authenticate: async () => {},
-  });
-  await new Promise((resolve) => setImmediate(resolve));
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(state.mongoAttempts, 1);
-  assert.equal(state.listeners, 0);
-  assert.deepEqual(state.exits, [1]);
-  assert.match(state.errors.join('\n'), /JWT_SECRET/);
+  const mountedPrefixes = layers
+    .filter((layer) => layer.name === 'router')
+    .map((layer) => (layer.regexp && layer.regexp.source) || '');
+  assert.ok(mountedPrefixes.some((source) => source.includes('scenarios')));
+  assert.ok(mountedPrefixes.some((source) => source.includes('incidents')));
+  assert.ok(mountedPrefixes.some((source) => source.includes('scores')));
 });

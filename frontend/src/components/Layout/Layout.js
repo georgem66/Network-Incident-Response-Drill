@@ -15,7 +15,6 @@ import {
   Avatar,
   Menu,
   MenuItem,
-  Badge,
   Tooltip,
 } from '@mui/material';
 import {
@@ -25,19 +24,13 @@ import {
   Build as BuildIcon,
   EmojiEvents as TrophyIcon,
   Person as PersonIcon,
-  Notifications as NotificationsIcon,
   Logout as LogoutIcon,
   Security as SecurityIcon,
+  School as SchoolIcon,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 const drawerWidth = 240;
-const menuItems = [
-  { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
-  { text: 'Scenarios', icon: <AssignmentIcon />, path: '/scenarios' },
-  { text: 'Tools', icon: <BuildIcon />, path: '/tools' },
-  { text: 'Leaderboard', icon: <TrophyIcon />, path: '/leaderboard' },
-];
 const Layout = ({ children }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -65,12 +58,21 @@ const Layout = ({ children }) => {
     logout();
     handleUserMenuClose();
   };
+  const menuItems = [
+    { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
+    { text: 'Scenarios', icon: <AssignmentIcon />, path: '/scenarios' },
+    { text: 'Tools', icon: <BuildIcon />, path: '/tools' },
+    { text: 'Leaderboard', icon: <TrophyIcon />, path: '/leaderboard' },
+  ];
+  if (user && ['instructor', 'admin'].includes(user.role)) {
+    menuItems.push({ text: 'Instructor', icon: <SchoolIcon />, path: '/instructor' });
+  }
   const drawer = (
     <div>
       <Toolbar>
         <SecurityIcon sx={{ mr: 2, color: 'primary.main' }} />
         <Typography variant="h6" noWrap component="div">
-          IR Platform
+          IR Drill Range
         </Typography>
       </Toolbar>
       <List>
@@ -121,15 +123,8 @@ const Layout = ({ children }) => {
             <MenuIcon />
           </IconButton>
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-            Network Incident Response Drill
+            Incident Response Drill Range
           </Typography>
-          <Tooltip title="Notifications">
-            <IconButton color="inherit" sx={{ mr: 1 }}>
-              <Badge badgeContent={3} color="error">
-                <NotificationsIcon />
-              </Badge>
-            </IconButton>
-          </Tooltip>
           <Tooltip title="User Menu">
             <IconButton onClick={handleUserMenuClick} color="inherit">
               <Avatar

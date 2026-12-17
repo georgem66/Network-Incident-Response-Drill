@@ -1,6 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const bcrypt = require('bcrypt');
+
 const User = sequelize.define('User', {
   id: {
     type: DataTypes.UUID,
@@ -53,6 +54,16 @@ const User = sequelize.define('User', {
   lastLogin: {
     type: DataTypes.DATE,
     field: 'last_login'
+  },
+  failedLoginAttempts: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0,
+    field: 'failed_login_attempts'
+  },
+  lockedUntil: {
+    type: DataTypes.DATE,
+    field: 'locked_until'
   }
 }, {
   tableName: 'users',
@@ -72,12 +83,17 @@ const User = sequelize.define('User', {
     }
   }
 });
+
 User.prototype.validatePassword = async function(password) {
   return bcrypt.compare(password, this.passwordHash);
 };
+
 User.prototype.toJSON = function() {
   const values = Object.assign({}, this.get());
   delete values.passwordHash;
+  delete values.failedLoginAttempts;
+  delete values.lockedUntil;
   return values;
 };
+
 module.exports = User;

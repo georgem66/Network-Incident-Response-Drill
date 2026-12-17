@@ -1,69 +1,42 @@
-const socketHandler = (io) => {
+const { ACCESS_COOKIE, parseCookieHeader, verifyAccessToken } = require('../services/tokens');
+
+// Socket.IO requires a valid access cookie at handshake.
+// Clients can only join the shared leaderboard room; no client-driven broadcasts exist.
+function socketHandler(io) {
+  io.use((socket, next) => {
+    try {
+      const cookies = parseCookieHeader(socket.handshake.headers && socket.handshake.headers.cookie);
+      const token = cookies[ACCESS_COOKIE];
+      if (!token) return next(new Error('Authentication required'));
+      const payload = verifyAccessToken(token);
+      socket.data.user = { userId: payload.userId, role: payload.role };
+      return next();
+    } catch (error) {
+      return next(new Error('Authentication failed'));
+    }
+  });
+
   io.on('connection', (socket) => {
-    console.log(`User connected: ${socket.id}`);
-    socket.on('join_user_room', (userId) => {
-      socket.join(`user_${userId}`);
-      console.log(`User ${userId} joined their room`);
+    const { userId } = socket.data.user || {};
+    if (userId) {
+      socket.join(`user:${userId}`);
+    }
+    socket.on('leaderboard:join', () => {
+      socket.join('leaderboard');
     });
-    socket.on('join_scenario', (scenarioId) => {
-      socket.join(`scenario_${scenarioId}`);
-      console.log(`User joined scenario ${scenarioId} room`);
-    });
-    socket.on('incident_update', (data) => {
-      socket.to(`scenario_${data.scenarioId}`).emit('incident_alert', {
-        type: 'new_incident',
-        data: data,
-        timestamp: new Date().toISOString()
-      });
-    });
-    socket.on('step_completed', (data) => {
-      io.to(`user_${data.userId}`).emit('progress_update', {
-        type: 'step_completed',
-        step: data.step,
-        score: data.score,
-        timestamp: new Date().toISOString()
-      });
-    });
-    socket.on('security_alert', (alert) => {
-      io.emit('security_alert', {
-        ...alert,
-        timestamp: new Date().toISOString()
-      });
-    });
-    socket.on('disconnect', () => {
-      console.log(`User disconnected: ${socket.id}`);
+    socket.on('leaderboard:leave', () => {
+      socket.leave('leaderboard');
     });
   });
-  const simulateSecurityEvents = () => {
-    const events = [
-      {
-        type: 'network_anomaly',
-        severity: 'medium',
-        message: 'Unusual network traffic detected from 192.168.1.100',
-        source: 'Network Monitor'
-      },
-      {
-        type: 'failed_login',
-        severity: 'low',
-        message: 'Multiple failed login attempts detected',
-        source: 'Authentication System'
-      },
-      {
-        type: 'malware_detected',
-        severity: 'high',
-        message: 'Potential malware detected on workstation-05',
-        source: 'Endpoint Protection'
-      }
-    ];
-    setInterval(() => {
-      const randomEvent = events[Math.floor(Math.random() * events.length)];
-      io.emit('real_time_alert', {
-        ...randomEvent,
-        id: Date.now(),
-        timestamp: new Date().toISOString()
-      });
-    }, 30000); // Every 30 seconds
-  };
-  simulateSecurityEvents();
-};
+}
+
+function emitLeaderboardUpdate(io, payload) {
+  if (!io) return;
+  io.to('leaderboard').emit('leaderboard:updated', {
+    scenarioId: payload && payload.scenarioId,
+    at: new Date().toISOString(),
+  });
+}
+
 module.exports = socketHandler;
+module.exports.emitLeaderboardUpdate = emitLeaderboardUpdate;
