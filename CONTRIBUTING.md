@@ -14,7 +14,7 @@ Thanks for your interest in IR Drill Range. Contributions are welcome: bug fixes
 ## Local checks
 
 ```bash
-cd backend && npm test                          # 43 node:test tests, no database needed
+cd backend && npm test                          # 44 node:test tests, no database needed
 cd frontend && npm run lint && npm run build    # ESLint zero warnings + Vite production build
 node scripts/verify-deployment.mjs http://localhost:3001   # optional, against a running API
 ```

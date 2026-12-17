@@ -4,7 +4,7 @@ import {
   Typography, Paper, Box, Button, Grid, Card, CardContent,
   Chip, Alert, Stepper, Step, StepLabel, StepContent,
   List, ListItem, ListItemText, ListItemIcon,
-  LinearProgress, Dialog, DialogTitle, DialogContent, DialogActions
+  LinearProgress
 } from '@mui/material';
 import {
   PlayArrow, Security, Warning, CheckCircle,
@@ -53,7 +53,6 @@ const ScenarioDetail = () => {
   const [scenario, setScenario] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [startDialogOpen, setStartDialogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -83,14 +82,13 @@ const ScenarioDetail = () => {
       // Backend envelope: { success, message, data: { attempt } }
       const { attempt } = response.data.data;
       const { message } = response.data;
-      toast.success(message === 'Active attempt already exists' ? 'Resuming your active attempt' : 'Incident started successfully!');
+      toast.success(message === 'Active attempt already exists' ? 'Resuming your active attempt' : 'Drill started');
       navigate(`/incident/${attempt.id}`);
     } catch (err) {
       console.error('Error starting incident:', err);
       toast.error(err.response?.data?.message || 'Failed to start incident');
     } finally {
       setStarting(false);
-      setStartDialogOpen(false);
     }
   };
 
@@ -163,7 +161,7 @@ const ScenarioDetail = () => {
                 variant="contained"
                 size="large"
                 startIcon={<PlayArrow />}
-                onClick={() => setStartDialogOpen(true)}
+                onClick={handleStartIncident}
                 disabled={starting}
                 sx={{ mb: 2, width: '100%' }}
               >
@@ -295,52 +293,6 @@ const ScenarioDetail = () => {
         </Grid>
       </Grid>
 
-      <Dialog
-        open={startDialogOpen}
-        onClose={() => setStartDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle>
-          Start Incident Response Drill
-        </DialogTitle>
-        <DialogContent>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            You are about to start the incident response drill for "{scenario.title}".
-            This will begin timing your response and track your progress.
-          </Alert>
-          <Typography variant="body2" paragraph>
-            During this drill you will:
-          </Typography>
-          <List dense>
-            <ListItem>
-              <ListItemIcon><CheckCircle color="primary" fontSize="small" /></ListItemIcon>
-              <ListItemText primary="Inspect alerts, logs, packet captures and endpoint detections in the Evidence Locker" />
-            </ListItem>
-            <ListItem>
-              <ListItemIcon><CheckCircle color="primary" fontSize="small" /></ListItemIcon>
-              <ListItemText primary="Select the response actions that apply to each phase; the server grades your answers" />
-            </ListItem>
-            <ListItem>
-              <ListItemIcon><CheckCircle color="primary" fontSize="small" /></ListItemIcon>
-              <ListItemText primary="Use hints if you get stuck (each hint costs points) and finish in time for a speed bonus" />
-            </ListItem>
-          </List>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setStartDialogOpen(false)} disabled={starting}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleStartIncident}
-            variant="contained"
-            startIcon={<PlayArrow />}
-            disabled={starting}
-          >
-            {starting ? 'Starting...' : 'Begin Drill'}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 };

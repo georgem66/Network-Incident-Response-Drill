@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 20+](https://img.shields.io/badge/node-20%2B-339933.svg)](https://nodejs.org/)
 
-An evidence-driven, server-graded incident response training platform. Students investigate realistic security incidents (SQL injection, phishing with ransomware, SSH brute force), inspect collected evidence, choose response actions phase by phase, and get server-graded feedback with a debrief and explanations.
+An evidence-driven, server-graded incident response training platform. Students investigate realistic security incidents (SQL injection, phishing with ransomware, SSH brute force, prompt injection in an AI assistant, and an AI operations agent accident), inspect collected evidence, choose response actions phase by phase, and get server-graded feedback with a debrief and explanations.
 
 **Try it free with no personal data:** click **Try the free demo** on the login page to start a temporary guest student session. No account, email or password is needed. Run the app locally with Docker Compose (see [Quick start](#quick-start-docker-compose)) or follow the [demo walkthrough](docs/DEMO.md). A public hosted instance is not online yet.
 
@@ -24,7 +24,7 @@ All screenshots come from a real local run of the production web build against t
 
 ## How a drill works
 
-1. **Pick a scenario** — briefing, learning objectives, timeline, affected hosts and the five response phases.
+1. **Pick a scenario** — briefing, learning objectives, timeline, affected hosts and the five response phases. Click **Start** on the Dashboard or Scenarios page to begin (or resume) the drill immediately.
 2. **Start the clock** — the server creates an attempt (max score from the scenario's scoring config, default **100**).
 3. **Investigate** — the Evidence Locker shows the scenario's IDS alerts, syslog, packet captures, email headers and EDR detections.
 4. **Decide** — for each phase (`identification → containment → eradication → recovery → lessons_learned`), select every action that applies from 5–6 options.
@@ -166,7 +166,7 @@ Details and threat model: [docs/SECURITY.md](docs/SECURITY.md).
 ## Tests and verification
 
 ```bash
-# Backend: 43 tests across 6 suites (unit + API contract tests with supertest; no database needed)
+# Backend: 44 tests across 6 suites (unit + API contract tests with supertest; no database needed)
 cd backend
 npm test
 
@@ -195,9 +195,9 @@ backend/
   routes/                    auth, users, scenarios, incidents, scores, tools
   sockets/socketHandler.js   Authenticated Socket.IO, leaderboard room
   database/init.sql          Idempotent PostgreSQL schema (v2)
-  database/mongo-init.js     Three v2 scenarios with evidence, actions and answer keys
+  database/mongo-init.js     Five v2 scenarios (including two AI incidents) with evidence, actions and answer keys
   scripts/                   migrate.js, seed-users.js, seed-scenarios.js
-  test/                      6 node:test suites (43 tests)
+  test/                      6 node:test suites (44 tests)
 frontend/src/
   services/api.js            Axios with cookies, CSRF header, single-flight token refresh
   services/socket.js         Authenticated Socket.IO client

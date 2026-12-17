@@ -4,6 +4,19 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Two AI incident scenarios with six evidence artifacts, two hints per phase, server-graded actions and debriefs:
+  - `ai_assistant_prompt_injection` — indirect prompt injection in a customer support AI assistant causes a customer data leak.
+  - `ai_agent_outage_accident` — an autonomous AI operations agent deletes production storage by accident (non-malicious AI accident).
+- **AI Application Attack** and **AI Agent Accident** categories in the Scenarios filter and icons.
+- API test that starts and completes every seeded scenario through the API (44 backend tests total).
+
+### Changed
+
+- The Dashboard now shows all available scenarios (the old 3-scenario cap is removed).
+- **Start** on the Dashboard, **Start Training** on the Scenarios page and **Start Incident Response** on the detail page now start or resume the drill immediately; extra confirmation dialogs are removed.
+
 Ideas for the next release:
 
 - Hosted public demo with managed PostgreSQL and MongoDB.

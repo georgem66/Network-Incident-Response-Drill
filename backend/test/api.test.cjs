@@ -553,7 +553,7 @@ test('scenario responses hide hints, answers, explanations and IOCs', async () =
 
   const list = await agent.get('/api/scenarios');
   assert.equal(list.status, 200);
-  assert.equal(list.body.data.count, 3);
+  assert.equal(list.body.data.count, SEED.length);
   const serializedList = JSON.stringify(list.body.data.scenarios);
   assert.equal(serializedList.includes('correctActionIds'), false);
   assert.equal(serializedList.includes('evidence'), false);
@@ -676,6 +676,44 @@ test('server grades each step, tracks hints, and completes the drill', async () 
     selectedActionIds: ['sqli-le-1'],
   });
   assert.equal(lateStep.status, 400);
+});
+
+test('every seeded scenario can be started and completed through the API', async () => {
+  for (const [index, scenario] of SEED.entries()) {
+    const { agent, csrf } = await registerStudent(`allscen${index}`);
+
+    const detail = await agent.get(`/api/scenarios/${scenario._id}`);
+    assert.equal(detail.status, 200, `${scenario._id} detail`);
+    assert.equal(detail.body.data.scenario.evidence.length, 6, `${scenario._id} evidence`);
+    const serialized = JSON.stringify(detail.body);
+    for (const secret of ['correctActionIds', 'indicatorsOfCompromise', '"hints"', '"explanation"']) {
+      assert.equal(serialized.includes(secret), false, `${scenario._id} must not leak ${secret}`);
+    }
+
+    const started = await postWithCsrf(agent, csrf, '/api/incidents', { scenarioId: scenario._id });
+    assert.equal(started.status, 201, `${scenario._id} start: ${JSON.stringify(started.body)}`);
+    const attemptId = started.body.data.attempt.id;
+    assert.equal(started.body.data.attempt.maxScore, 100, `${scenario._id} maxScore`);
+
+    let lastStep;
+    for (const [apiStep, seedField] of Object.entries(STEP_FIELDS)) {
+      lastStep = await postWithCsrf(agent, csrf, `/api/incidents/${attemptId}/step`, {
+        step: apiStep,
+        selectedActionIds: scenario.responseSteps[seedField].correctActionIds,
+      });
+      assert.equal(lastStep.status, 200, `${scenario._id}.${apiStep}: ${JSON.stringify(lastStep.body)}`);
+      assert.equal(lastStep.body.data.result.earned, 16, `${scenario._id}.${apiStep} earned full phase points`);
+    }
+    assert.equal(lastStep.body.data.nextStep, null, `${scenario._id} finishes`);
+    const completed = lastStep.body.data.attempt;
+    assert.equal(completed.status, 'completed', `${scenario._id} completed`);
+    assert.equal(completed.score, 100, `${scenario._id} perfect score with speed bonus`);
+
+    const final = await agent.get(`/api/incidents/${attemptId}`);
+    assert.equal(final.status, 200, `${scenario._id} final load`);
+    assert.equal(final.body.data.debrief.steps.length, 5, `${scenario._id} debrief steps`);
+    assert.ok(final.body.data.debrief.indicatorsOfCompromise, `${scenario._id} debrief IOCs`);
+  }
 });
 
 test('attempts are private to their owner (IDOR protection)', async () => {

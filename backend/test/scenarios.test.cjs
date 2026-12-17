@@ -31,9 +31,12 @@ function loadSeedDocs() {
 const seedDocs = loadSeedDocs();
 const seed = seedDocs.find((doc) => doc._id === 'sql_injection_attack');
 
-test('seed defines three complete v2 scenarios', () => {
-  assert.equal(seedDocs.length, 3);
-  assert.deepEqual(seedDocs.map((doc) => doc._id).sort(), ['brute_force_ssh', 'phishing_campaign', 'sql_injection_attack']);
+test('seed defines five complete v2 scenarios, including AI incidents', () => {
+  assert.equal(seedDocs.length, 5);
+  assert.deepEqual(seedDocs.map((doc) => doc._id).sort(), ['ai_agent_outage_accident', 'ai_assistant_prompt_injection', 'brute_force_ssh', 'phishing_campaign', 'sql_injection_attack']);
+  const categories = seedDocs.map((doc) => doc.category);
+  assert.ok(categories.includes('ai_application_attack'), 'prompt injection scenario exists');
+  assert.ok(categories.includes('ai_agent_accident'), 'AI agent accident scenario exists');
   for (const doc of seedDocs) {
     assert.equal(doc.schemaVersion, 2);
     assert.equal(doc.isPublished, true);

@@ -30,6 +30,7 @@ import {
   Refresh,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { scenarioService, incidentService, scoresService, toolsService } from '../../services/api';
@@ -38,6 +39,7 @@ const Dashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [scenarios, setScenarios] = useState([]);
+  const [startingId, setStartingId] = useState(null);
   const [recentAttempts, setRecentAttempts] = useState([]);
   const [userStats, setUserStats] = useState({});
   const [alerts, setAlerts] = useState([]);
@@ -54,7 +56,7 @@ const Dashboard = () => {
         scoresService.getUserScores(),
         toolsService.getSuricataAlerts(),
       ]);
-      setScenarios((scenariosRes.data.data.scenarios || []).slice(0, 3));
+      setScenarios(scenariosRes.data.data.scenarios || []);
       setRecentAttempts((attemptsRes.data.data.attempts || []).slice(0, 5));
       setUserStats(statsRes.data.data.stats || {});
       setAlerts((alertsRes.data.data.alerts || []).slice(0, 4));
@@ -69,6 +71,20 @@ const Dashboard = () => {
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
+
+  const handleStartScenario = async (scenarioId) => {
+    if (startingId) return;
+    setStartingId(scenarioId);
+    try {
+      const response = await incidentService.start(scenarioId);
+      const { attempt } = response.data.data;
+      navigate(`/incident/${attempt.id}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to start drill');
+    } finally {
+      setStartingId(null);
+    }
+  };
 
   const getSeverityColor = (severity) => {
     switch (severity) {
@@ -264,10 +280,11 @@ const Dashboard = () => {
                           <Button
                             variant="contained"
                             startIcon={<PlayArrow />}
-                            onClick={() => navigate(`/scenarios/${scenario._id}`)}
+                            onClick={() => handleStartScenario(scenario._id)}
+                            disabled={startingId === scenario._id}
                             sx={{ ml: 2 }}
                           >
-                            Start
+                            {startingId === scenario._id ? 'Starting...' : 'Start'}
                           </Button>
                         </Box>
                       </CardContent>

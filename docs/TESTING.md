@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-# Backend: 6 suites, 43 tests — no database or network needed
+# Backend: 6 suites, 44 tests — no database or network needed
 cd backend && npm test
 
 # Frontend: lint (zero warnings) and production build (Vite)

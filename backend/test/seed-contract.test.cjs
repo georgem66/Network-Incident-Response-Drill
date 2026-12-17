@@ -37,10 +37,10 @@ function loadSeed() {
 test('mongo-init.js seeds v2 scenarios that pass the Mongoose Scenario schema', () => {
   const inserted = loadSeed();
   const scenarios = inserted.scenarios;
-  assert.equal(scenarios.length, 3);
+  assert.equal(scenarios.length, 5);
   assert.deepEqual(
     Array.from(scenarios, (scenario) => scenario._id).sort(),
-    ['brute_force_ssh', 'phishing_campaign', 'sql_injection_attack']
+    ['ai_agent_outage_accident', 'ai_assistant_prompt_injection', 'brute_force_ssh', 'phishing_campaign', 'sql_injection_attack']
   );
   for (const raw of scenarios) {
     assert.equal(raw.schemaVersion, 2);

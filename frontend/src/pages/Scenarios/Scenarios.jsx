@@ -25,9 +25,11 @@ import {
   Search,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-import { scenarioService } from '../../services/api';
+import toast from 'react-hot-toast';
+import { scenarioService, incidentService } from '../../services/api';
 const Scenarios = () => {
   const navigate = useNavigate();
+  const [startingId, setStartingId] = useState(null);
   const [scenarios, setScenarios] = useState([]);
   const [filteredScenarios, setFilteredScenarios] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -121,8 +123,25 @@ const Scenarios = () => {
         return '📧';
       case 'brute_force':
         return '🔐';
+      case 'ai_application_attack':
+        return '🤖';
+      case 'ai_agent_accident':
+        return '🛠️';
       default:
         return '⚠️';
+    }
+  };
+  const handleStartScenario = async (scenarioId) => {
+    if (startingId) return;
+    setStartingId(scenarioId);
+    try {
+      const response = await incidentService.start(scenarioId);
+      const { attempt } = response.data.data;
+      navigate(`/incident/${attempt.id}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to start drill');
+    } finally {
+      setStartingId(null);
     }
   };
   if (loading) {
@@ -207,6 +226,8 @@ const Scenarios = () => {
                 <MenuItem value="web_application_attack">Web Application</MenuItem>
                 <MenuItem value="social_engineering">Social Engineering</MenuItem>
                 <MenuItem value="brute_force">Brute Force</MenuItem>
+                <MenuItem value="ai_application_attack">AI Application Attack</MenuItem>
+                <MenuItem value="ai_agent_accident">AI Agent Accident</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -320,10 +341,11 @@ const Scenarios = () => {
                   variant="contained"
                   size="small"
                   startIcon={<PlayArrow />}
-                  onClick={() => navigate(`/scenarios/${scenario._id}`)}
+                  onClick={() => handleStartScenario(scenario._id)}
+                  disabled={startingId === scenario._id}
                   sx={{ ml: 'auto' }}
                 >
-                  Start Training
+                  {startingId === scenario._id ? 'Starting...' : 'Start Training'}
                 </Button>
               </CardActions>
             </Card>

@@ -45,7 +45,7 @@ docker compose ps         # wait until postgres, mongodb, backend and frontend a
 What happens on first start:
 
 - PostgreSQL runs `backend/database/init.sql` (idempotent schema v2, no seeded accounts).
-- MongoDB runs `backend/database/mongo-init.js` (three v2 scenarios with evidence and answer keys).
+- MongoDB runs `backend/database/mongo-init.js` (five v2 scenarios, including two AI incidents, with evidence and answer keys).
 - Backend waits for both healthchecks, then syncs models and listens on `:3001`.
 - Frontend nginx serves the Vite production build (`frontend/dist`) on `:3000` and proxies `/api` and `/socket.io` (with WebSocket upgrade) to the `backend` container. The browser only talks to its own origin, so cookies, CSRF and the leaderboard socket work from both `http://localhost:3000` and `http://127.0.0.1:3000`.
 - `network-sim` and `suricata` are optional Linux lab fixtures behind the `lab` profile. Start them with `docker compose --profile lab up -d`; they are not needed for the app.
